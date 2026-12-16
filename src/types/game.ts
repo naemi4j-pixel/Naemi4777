@@ -1,4 +1,9 @@
+export type RoomId = 'bedroom' | 'hallway' | 'bathroom' | 'kitchen' | 'livingroom';
+
+export type TimeOfDay = 'morning' | 'day' | 'evening' | 'night';
+
 export type InteractiveId =
+  // Bedroom
   | 'bed'
   | 'pillows'
   | 'koala'
@@ -8,7 +13,45 @@ export type InteractiveId =
   | 'poster_koala'
   | 'poster_tree'
   | 'bananas'
-  | 'flowers';
+  | 'flowers'
+  | 'bedroom_switch'
+  | 'climb_bedroom'
+  // Hallway
+  | 'cardboard_box'
+  | 'climb_hallway'
+  | 'hallway_decor'
+  // Bathroom
+  | 'bath_sink'
+  | 'toothbrush'
+  | 'hairbrush'
+  | 'toilet'
+  | 'shower'
+  | 'bathtub'
+  | 'rubber_duck'
+  | 'banana_towel'
+  // Kitchen
+  | 'fridge'
+  | 'kitchen_sink'
+  | 'kitchen_drawers'
+  | 'stove'
+  | 'oven'
+  | 'chair_1'
+  | 'chair_2'
+  | 'chair_3'
+  | 'chair_4'
+  // Living room
+  | 'couch'
+  | 'toy_floor'
+  | 'toy_shelf_slot'
+  | 'book_koalas'
+  | 'book_bananas'
+  | 'book_humans'
+  | 'book_monita'
+  | 'climb_livingroom'
+  | 'living_vine'
+  | 'living_rope'
+  // Monita direct click
+  | 'monita';
 
 export type MonitaAction =
   | 'idle'
@@ -19,7 +62,26 @@ export type MonitaAction =
   | 'listening_koala'
   | 'at_laptop'
   | 'at_diary'
-  | 'admiring';
+  | 'admiring'
+  | 'sitting_chair'
+  | 'couch_jumping'
+  | 'in_box'
+  | 'brushing_teeth'
+  | 'brushing_hair'
+  | 'washing_dishes'
+  | 'setting_table'
+  | 'playing_toy'
+  | 'reading_book'
+  | 'climbing'
+  | 'swinging'
+  | 'eating_good'
+  | 'eating_bad'
+  | 'yawning'
+  | 'waving'
+  | 'stumbled'
+  | 'happy_jump';
+
+export type MonitaMood = 'happy' | 'tired' | 'hungry' | 'bored' | 'curious';
 
 export type LaptopApp =
   | 'home'
@@ -46,54 +108,47 @@ export interface RoomInteractionMeta {
 }
 
 export const INTERACTION_META: Record<InteractiveId, RoomInteractionMeta> = {
-  bed: {
-    id: 'bed',
-    label: 'Monitas Bett',
-    hint: 'Einkuscheln, Licht ausmachen und ihren Traum sehen',
-  },
-  pillows: {
-    id: 'pillows',
-    label: 'Gemütliche Kissen',
-    hint: 'Zu einer Kissenhöhle mit Lichterkette stapeln',
-  },
-  koala: {
-    id: 'koala',
-    label: 'Koala-Stofftier',
-    hint: 'Die endlose Gutenacht-Geschichte anhören',
-  },
-  diary: {
-    id: 'diary',
-    label: 'Monitas Tagebuch',
-    hint: 'Eintrag vom 15.12.2026 lesen oder weiterschreiben',
-  },
-  laptop: {
-    id: 'laptop',
-    label: 'Monitas Laptop',
-    hint: 'Hausaufgaben, Ablenkungskurs, Affensprache & Schloss',
-  },
-  window: {
-    id: 'window',
-    label: 'Fenster zur runden Banane',
-    hint: 'Nach der Sonne am Himmel greifen',
-  },
-  poster_koala: {
-    id: 'poster_koala',
-    label: 'Poster: Bester Besitzer',
-    hint: 'Poster genau ansehen (enthält vielleicht einen Hinweis)',
-  },
-  poster_tree: {
-    id: 'poster_tree',
-    label: 'Poster: Kletter-Auszeichnung',
-    hint: 'Urkunde genau ansehen (enthält vielleicht einen Hinweis)',
-  },
-  bananas: {
-    id: 'bananas',
-    label: 'Bananen-Deko',
-    hint: 'Monitas liebste Bananen-Schätze bewundern',
-  },
-  flowers: {
-    id: 'flowers',
-    label: 'Blumenkranz',
-    hint: 'Blumen auf den Kopf stecken, um Koala zu helfen',
-  },
+  bed: { id: 'bed', label: 'Monitas Bett', hint: 'Einkuscheln, Licht ausmachen und träumen' },
+  pillows: { id: 'pillows', label: 'Gemütliche Kissen', hint: 'Zu einer Kissenhöhle mit Lichterkette stapeln' },
+  koala: { id: 'koala', label: 'Koala-Stofftier', hint: 'Die endlose Gutenacht-Geschichte anhören' },
+  diary: { id: 'diary', label: 'Monitas Tagebuch', hint: 'Eintrag lesen oder selbst weiterschreiben' },
+  laptop: { id: 'laptop', label: 'Monitas Laptop', hint: 'Hausaufgaben, Ablenkungskurs & Zahlenschloss' },
+  window: { id: 'window', label: 'Fenster zur runden Banane', hint: 'Nach der Sonne am Himmel greifen' },
+  poster_koala: { id: 'poster_koala', label: 'Poster: Bester Besitzer', hint: 'Poster genau ansehen' },
+  poster_tree: { id: 'poster_tree', label: 'Poster: Kletter-Auszeichnung', hint: 'Urkunde genau ansehen' },
+  bananas: { id: 'bananas', label: 'Bananen-Deko', hint: 'Monitas Bananen-Schätze bewundern' },
+  flowers: { id: 'flowers', label: 'Blumenkranz', hint: 'Blumen auf den Kopf stecken' },
+  bedroom_switch: { id: 'bedroom_switch', label: 'Lichtschalter (Schlafzimmer)', hint: 'Schlafzimmer-Licht manuell an/aus schalten' },
+  climb_bedroom: { id: 'climb_bedroom', label: 'Kletterseil (Schlafzimmer)', hint: 'Monita klettert fröhlich daran hoch' },
+  cardboard_box: { id: 'cardboard_box', label: 'Geheimnisvoller Karton', hint: 'Hineinhüpfen und verstecken (oder herausholen)' },
+  climb_hallway: { id: 'climb_hallway', label: 'Kletterast im Flur', hint: 'Affenmäßig am Flur-Ast hochklettern' },
+  hallway_decor: { id: 'hallway_decor', label: 'Flur-Galerie', hint: 'Süße Monita-Bilder im Flur anschauen' },
+  bath_sink: { id: 'bath_sink', label: 'Waschbecken & Spiegel', hint: 'Pfötchen waschen vor dem großen Spiegel' },
+  toothbrush: { id: 'toothbrush', label: 'Zahnbürste', hint: 'Monita putzt sich fleißig die Zähne' },
+  hairbrush: { id: 'hairbrush', label: 'Haarbürste', hint: 'Fell kämmen & Blumen im Haar hübsch stecken' },
+  toilet: { id: 'toilet', label: 'Toilette', hint: 'Badezimmer-Örtchen' },
+  shower: { id: 'shower', label: 'Dusche', hint: 'Warme Regenbrause anschauen' },
+  bathtub: { id: 'bathtub', label: 'Badewanne', hint: 'Gemütliche Schaum-Badewanne' },
+  rubber_duck: { id: 'rubber_duck', label: 'Kleines Badeentchen', hint: 'Mit dem süßen Badeentchen planschen' },
+  banana_towel: { id: 'banana_towel', label: 'Rosa Bananen-Handtuch', hint: 'Weiches rosa Handtuch mit Bananenmuster' },
+  fridge: { id: 'fridge', label: 'Kühlschrank', hint: 'Snack geben (Brot/Banane) oder für Monita kochen' },
+  kitchen_sink: { id: 'kitchen_sink', label: 'Küchen-Spüle', hint: 'Monita spült Teller und Tassen mit Schwamm' },
+  kitchen_drawers: { id: 'kitchen_drawers', label: 'Küchen-Schubladen', hint: 'Teller, Messer und Gabel holen & Tisch decken' },
+  stove: { id: 'stove', label: 'Herd', hint: 'Hier brodelt Monitas Bananen-Topf' },
+  oven: { id: 'oven', label: 'Backofen', hint: 'Warmes Bananenbrot duftet darin' },
+  chair_1: { id: 'chair_1', label: 'Esstisch-Stuhl 1', hint: 'Monita klettert auf diesen Holzstuhl' },
+  chair_2: { id: 'chair_2', label: 'Esstisch-Stuhl 2', hint: 'Monita klettert auf diesen Holzstuhl' },
+  chair_3: { id: 'chair_3', label: 'Esstisch-Stuhl 3', hint: 'Monita klettert auf diesen Holzstuhl' },
+  chair_4: { id: 'chair_4', label: 'Esstisch-Stuhl 4', hint: 'Monita klettert auf diesen Holzstuhl' },
+  couch: { id: 'couch', label: 'Große Wohnzimmer-Couch', hint: 'Monita hüpft voller Freude darauf!' },
+  toy_floor: { id: 'toy_floor', label: 'Affenspielzeug (Boden)', hint: 'Monita spielt fröhlich mit dem Spielzeug' },
+  toy_shelf_slot: { id: 'toy_shelf_slot', label: 'Regalfach', hint: 'Spielzeug ordentlich ins Regal räumen / wieder herausholen' },
+  book_koalas: { id: 'book_koalas', label: 'Buch: „Koalas“', hint: 'Monita liest alles über Koalas' },
+  book_bananas: { id: 'book_bananas', label: 'Buch: „Bananen“', hint: 'Monita liest ihr Lieblingsbuch über Bananen' },
+  book_humans: { id: 'book_humans', label: 'Buch: „Menschen“', hint: 'Monita studiert lustige Fakten über Menschen' },
+  book_monita: { id: 'book_monita', label: 'Buch: „Monitas Welt“', hint: 'Geschichten aus dem Affenleben lesen' },
+  climb_livingroom: { id: 'climb_livingroom', label: 'Kletterbaum (Wohnzimmer)', hint: 'Hoch hinauf auf das Kletterregal klettern' },
+  living_vine: { id: 'living_vine', label: 'Dschungel-Liane', hint: 'Monita schwingt fröhlich an der Liane!' },
+  living_rope: { id: 'living_rope', label: 'Schwing-Seil (Wohnzimmer)', hint: 'Anlauf nehmen und am Seil schwingen!' },
+  monita: { id: 'monita', label: 'Monita', hint: 'Anklicken für süße Reaktionen & Gesichtsausdrücke' },
 };

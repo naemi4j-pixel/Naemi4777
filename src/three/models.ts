@@ -22,6 +22,11 @@ export interface MonitaRig {
   tailSegments: THREE.Group[];
   flowerCrown: THREE.Group;
   eyelids: THREE.Mesh[];
+  mouthHappy: THREE.Mesh;
+  mouthOpen: THREE.Mesh;
+  leftBrow: THREE.Mesh;
+  rightBrow: THREE.Mesh;
+  monitaHitbox: THREE.Mesh;
 }
 
 export interface PillowPose {
@@ -35,6 +40,7 @@ export interface RoomHandles {
   hitboxes: THREE.Mesh[];
   laptopLid: THREE.Group;
   laptopScreenMat: THREE.MeshStandardMaterial;
+  skyMat: THREE.MeshStandardMaterial;
   sunMesh: THREE.Mesh;
   pillows: {
     mesh: THREE.Group;
@@ -53,6 +59,7 @@ export interface RoomHandles {
     lamp: THREE.PointLight;
     fairy: THREE.PointLight;
   };
+  bedroomSwitchKnob: THREE.Mesh;
   flowerPropOnTable: THREE.Group;
   koalaPlush: THREE.Group;
   fireworkGroup: THREE.Group;
@@ -70,7 +77,7 @@ function tagInteractive(obj: THREE.Object3D, id: InteractiveId) {
   });
 }
 
-function createBananaMesh(
+export function createBananaMesh(
   matYellow: THREE.Material,
   matTip: THREE.Material,
   scale = 1,
@@ -367,7 +374,17 @@ export function createMonita(
     eyelids.push(eyelid);
   });
 
-  // Cute tiny monkey nostrils & happy smile
+  // Expressive Eyebrows
+  const browGeo = trackGeo(new THREE.CapsuleGeometry(0.006, 0.028, 4, 6));
+  const leftBrow = new THREE.Mesh(browGeo, furDarkMat);
+  leftBrow.rotation.z = Math.PI / 2 - 0.12;
+  leftBrow.position.set(-0.052, 0.068, 0.17);
+  const rightBrow = new THREE.Mesh(browGeo, furDarkMat);
+  rightBrow.rotation.z = Math.PI / 2 + 0.12;
+  rightBrow.position.set(0.052, 0.068, 0.17);
+  headGroup.add(leftBrow, rightBrow);
+
+  // Cute tiny monkey nostrils, happy smile, and open-mouth (yawn / surprise / eat)
   [-1, 1].forEach((side) => {
     const nostril = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.008, 8, 6)), furDarkMat);
     nostril.position.set(side * 0.016, -0.024, 0.21);
@@ -380,8 +397,17 @@ export function createMonita(
     new THREE.Vector3(0.034, -0.058, 0.195),
   ]);
   const smileGeo = trackGeo(new THREE.TubeGeometry(smileCurve, 10, 0.005, 6, false));
-  const smile = new THREE.Mesh(smileGeo, furDarkMat);
-  headGroup.add(smile);
+  const mouthHappy = new THREE.Mesh(smileGeo, furDarkMat);
+  headGroup.add(mouthHappy);
+
+  const mouthOpen = new THREE.Mesh(
+    trackGeo(new THREE.SphereGeometry(0.026, 10, 8)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.5 })),
+  );
+  mouthOpen.scale.set(1.0, 1.15, 0.5);
+  mouthOpen.position.set(0, -0.068, 0.195);
+  mouthOpen.visible = false;
+  headGroup.add(mouthOpen);
 
   // Flower Crown (hidden until player puts flowers on her head!)
   const flowerCrown = new THREE.Group();
@@ -434,6 +460,16 @@ export function createMonita(
   contactShadow.position.y = 0.006;
   root.add(contactShadow);
 
+  // Direct click hitbox on Monita
+  const monitaHitbox = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.28, 0.28, 1.08, 10)),
+    trackMat(new THREE.MeshBasicMaterial({ visible: false })),
+  );
+  monitaHitbox.position.y = 0.54;
+  monitaHitbox.layers.set(1);
+  monitaHitbox.userData.interactiveId = 'monita';
+  root.add(monitaHitbox);
+
   return {
     root,
     bodyGroup,
@@ -445,6 +481,11 @@ export function createMonita(
     tailSegments,
     flowerCrown,
     eyelids,
+    mouthHappy,
+    mouthOpen,
+    leftBrow,
+    rightBrow,
+    monitaHitbox,
   };
 }
 
@@ -520,24 +561,41 @@ export function buildMonitasRoom(
   backWall.receiveShadow = true;
   scene.add(backWall);
 
-  const leftWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 3.8, 7.2)), wallMat);
-  leftWall.position.set(-4.08, 1.9, 0);
-  leftWall.receiveShadow = true;
-  scene.add(leftWall);
+  // Left wall with wide doorway opening at z in [-1.0, 0.8] (height 2.35) leading into the Hallway!
+  const leftWallBack = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 3.8, 2.6)), wallMat);
+  leftWallBack.position.set(-4.08, 1.9, -2.3);
+  leftWallBack.receiveShadow = true;
+  const leftWallFront = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 3.8, 2.8)), wallMat);
+  leftWallFront.position.set(-4.08, 1.9, 2.2);
+  leftWallFront.receiveShadow = true;
+  const leftDoorLintel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 1.45, 1.8)), wallMat);
+  leftDoorLintel.position.set(-4.08, 3.075, -0.1);
+  scene.add(leftWallBack, leftWallFront, leftDoorLintel);
+
+  // Doorframe trim around bedroom doorway
+  const doorFrameTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 0.1, 1.92)), trimMat);
+  doorFrameTop.position.set(-4.08, 2.38, -0.1);
+  const doorFramePostN = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 2.4, 0.09)), trimMat);
+  doorFramePostN.position.set(-4.08, 1.2, -1.02);
+  const doorFramePostS = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.22, 2.4, 0.09)), trimMat);
+  doorFramePostS.position.set(-4.08, 1.2, 0.82);
+  scene.add(doorFrameTop, doorFramePostN, doorFramePostS);
 
   const rightWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 3.8, 7.2)), wallMat);
   rightWall.position.set(4.08, 1.9, 0);
   rightWall.receiveShadow = true;
   scene.add(rightWall);
 
-  // Baseboards
+  // Baseboards (split around doorway on left wall)
   const backBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8.1, 0.16, 0.04)), trimMat);
   backBase.position.set(0, 0.08, -3.48);
-  const leftBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 0.16, 7.1)), trimMat);
-  leftBase.position.set(-3.98, 0.08, 0);
+  const leftBaseN = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 0.16, 2.5)), trimMat);
+  leftBaseN.position.set(-3.98, 0.08, -2.25);
+  const leftBaseS = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 0.16, 2.75)), trimMat);
+  leftBaseS.position.set(-3.98, 0.08, 2.2);
   const rightBase = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.04, 0.16, 7.1)), trimMat);
   rightBase.position.set(3.98, 0.08, 0);
-  scene.add(backBase, leftBase, rightBase);
+  scene.add(backBase, leftBaseN, leftBaseS, rightBase);
 
   // Cozy round woven rug (offset +0.02 on Y to prevent Z-fighting)
   const rug = new THREE.Mesh(
@@ -567,16 +625,17 @@ export function buildMonitasRoom(
   windowGroup.position.set(0.4, 2.02, -3.46);
   scene.add(windowGroup);
 
+  const skyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: skyTex,
+      emissive: 0xfff5d6,
+      emissiveIntensity: 0.38,
+      roughness: 0.9,
+    }),
+  );
   const skyBackdrop = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(1.48, 1.38)),
-    trackMat(
-      new THREE.MeshStandardMaterial({
-        map: skyTex,
-        emissive: 0xfff5d6,
-        emissiveIntensity: 0.38,
-        roughness: 0.9,
-      }),
-    ),
+    skyMat,
   );
   skyBackdrop.position.z = 0.01;
   windowGroup.add(skyBackdrop);
@@ -1101,9 +1160,9 @@ export function buildMonitasRoom(
   tagInteractive(garlandGroup, 'bananas');
   scene.add(garlandGroup);
 
-  // 2. Cute Bookshelf & Banana Plushie / Fruit Bowl on Left Side
+  // 2. Cute Bookshelf & Banana Plushie / Fruit Bowl (shifted clear of hallway doorway!)
   const shelfGroup = new THREE.Group();
-  shelfGroup.position.set(-3.55, 0, 0.95);
+  shelfGroup.position.set(-3.55, 0, 2.15);
   scene.add(shelfGroup);
 
   const shelfMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x6fb387, roughness: 0.55 }));
@@ -1136,7 +1195,54 @@ export function buildMonitasRoom(
   shelfGroup.add(bigBanana);
 
   tagInteractive(shelfGroup, 'bananas');
-  addHitbox('bananas', [0.85, 1.35, 1.45], [-3.55, 0.68, 0.95]);
+  addHitbox('bananas', [0.85, 1.35, 1.45], [-3.55, 0.68, 2.15]);
+
+  // Bedroom Manual Light Switch next to Doorway
+  const switchGroup = new THREE.Group();
+  switchGroup.position.set(-3.97, 1.28, -1.22);
+  scene.add(switchGroup);
+  const switchPlate = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.04, 0.18, 0.14)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.4 })),
+  );
+  const bedroomSwitchKnob = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.05, 0.07, 0.05)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 })),
+  );
+  bedroomSwitchKnob.position.x = 0.025;
+  switchGroup.add(switchPlate, bedroomSwitchKnob);
+  tagInteractive(switchGroup, 'bedroom_switch');
+  addHitbox('bedroom_switch', [0.22, 0.32, 0.28], [-3.92, 1.28, -1.22]);
+
+  // Bedroom Climbing Rope (in front-right corner)
+  const climbBedGroup = new THREE.Group();
+  climbBedGroup.position.set(3.55, 0, 2.65);
+  scene.add(climbBedGroup);
+  const ropeBeam = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.05, 0.05, 2.9, 10)),
+    trimMat,
+  );
+  ropeBeam.position.set(0.25, 1.45, 0);
+  ropeBeam.castShadow = true;
+  const ropeArm = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.45, 0.08, 0.08)),
+    trimMat,
+  );
+  ropeArm.position.set(0.05, 2.86, 0);
+  const ropeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xd9a760, roughness: 0.9 }));
+  const ropeLine = new THREE.Mesh(
+    trackGeo(new THREE.CylinderGeometry(0.032, 0.032, 2.55, 10)),
+    ropeMat,
+  );
+  ropeLine.position.set(-0.1, 1.56, 0);
+  climbBedGroup.add(ropeBeam, ropeArm, ropeLine);
+  for (let k = 0; k < 5; k++) {
+    const knot = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.055, 8, 8)), ropeMat);
+    knot.position.set(-0.1, 0.5 + k * 0.48, 0);
+    climbBedGroup.add(knot);
+  }
+  tagInteractive(climbBedGroup, 'climb_bedroom');
+  addHitbox('climb_bedroom', [0.65, 2.8, 0.55], [3.5, 1.4, 2.65]);
 
   // 3. Leafy Potted Monstera Plant (back-right corner)
   const plantGroup = new THREE.Group();
@@ -1253,12 +1359,14 @@ export function buildMonitasRoom(
   const monita = createMonita(geometries, materials);
   monita.root.position.set(0.15, 0, 0.45);
   scene.add(monita.root);
+  hitboxes.push(monita.monitaHitbox);
 
   return {
     monita,
     hitboxes,
     laptopLid,
     laptopScreenMat,
+    skyMat,
     sunMesh,
     pillows,
     caveFairyLights,
@@ -1273,6 +1381,7 @@ export function buildMonitasRoom(
       lamp: deskLampLight,
       fairy: fairyAmbLight,
     },
+    bedroomSwitchKnob,
     flowerPropOnTable,
     koalaPlush,
     fireworkGroup,

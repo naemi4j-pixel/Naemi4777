@@ -403,3 +403,192 @@ export function createLaptopScreenTexture(anisotropy: number): THREE.CanvasTextu
 
   return finalizeTexture(canvas, anisotropy);
 }
+
+export function createBathTileTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#cbe7df';
+  ctx.fillRect(0, 0, 512, 512);
+  const step = 64;
+  for (let y = 0; y < 512; y += step) {
+    for (let x = 0; x < 512; x += step) {
+      const alt = ((x / step + y / step) % 2) === 0;
+      ctx.fillStyle = alt ? '#b9dfd5' : '#d5ece5';
+      ctx.fillRect(x + 2, y + 2, step - 4, step - 4);
+    }
+  }
+  return finalizeTexture(canvas, anisotropy, 3, 3);
+}
+
+export function createKitchenFloorTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  // Warm clay grout base
+  ctx.fillStyle = '#9c6b4f';
+  ctx.fillRect(0, 0, 512, 512);
+
+  const step = 128;
+  const flecks = ['#c86d51', '#739e82', '#e6b85c', '#d88c9a'];
+  for (let y = 0; y < 512; y += step) {
+    for (let x = 0; x < 512; x += step) {
+      const alt = ((x / step + y / step) % 2) === 0;
+      ctx.fillStyle = alt ? '#edd2b5' : '#dfb08c';
+      ctx.fillRect(x + 4, y + 4, step - 8, step - 8);
+
+      // Soft inner border
+      ctx.strokeStyle = alt ? '#e0bf9c' : '#cf9a74';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 12, y + 12, step - 24, step - 24);
+
+      // Subtle terrazzo stone flecks
+      for (let i = 0; i < 14; i++) {
+        const fx = x + 18 + ((i * 37 + x * 3 + y) % (step - 36));
+        const fy = y + 18 + ((i * 53 + y * 5 + x) % (step - 36));
+        ctx.fillStyle = flecks[(i + (x + y) / step) % flecks.length];
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.5 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
+  return finalizeTexture(canvas, anisotropy, 3, 3);
+}
+
+export function createHallRunnerTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#e06c93';
+  ctx.fillRect(0, 0, 512, 256);
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(14, 14, 484, 228);
+
+  // Cute banana prints along runner
+  for (let i = 0; i < 6; i++) {
+    const px = 64 + i * 76;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(px, 128, 18, 0.25, Math.PI - 0.25);
+    ctx.stroke();
+  }
+  return finalizeTexture(canvas, anisotropy);
+}
+
+export function createLivingRugTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#c89b7b';
+  ctx.fillRect(0, 0, 512, 512);
+  ctx.fillStyle = '#e88ba8';
+  ctx.fillRect(24, 24, 464, 464);
+  ctx.fillStyle = '#f6d482';
+  ctx.fillRect(58, 58, 396, 396);
+  ctx.fillStyle = '#97cfaf';
+  ctx.fillRect(96, 96, 320, 320);
+
+  // Banana center motif
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.ellipse(256, 256, 52, 22, -0.3, 0, Math.PI * 2);
+  ctx.fill();
+  return finalizeTexture(canvas, anisotropy);
+}
+
+export function createBananaTowelTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#f4729e';
+  ctx.fillRect(0, 0, 256, 256);
+
+  for (let y = 32; y < 256; y += 64) {
+    for (let x = 32; x < 256; x += 64) {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(x, y, 14, 0.3, Math.PI - 0.3);
+      ctx.stroke();
+    }
+  }
+  return finalizeTexture(canvas, anisotropy);
+}
+
+export function createCardboardTexture(anisotropy: number): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = '#c79563';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#b47f4d';
+  ctx.fillRect(0, 120, 256, 16);
+  ctx.strokeStyle = '#8d5b32';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, 236, 236);
+  ctx.fillStyle = '#5c3818';
+  ctx.font = 'bold 26px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('BANANEN', 128, 92);
+  ctx.fillText('KARTON', 128, 175);
+  return finalizeTexture(canvas, anisotropy);
+}
+
+export function createHallwayArtTexture(anisotropy: number, variant: 1 | 2): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 320;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = variant === 1 ? '#f9d7e3' : '#d8f0dc';
+  ctx.fillRect(0, 0, 256, 320);
+  ctx.strokeStyle = variant === 1 ? '#db2777' : '#2f7a4d';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(14, 14, 228, 292);
+
+  if (variant === 1) {
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(128, 145, 58, 0.25, Math.PI - 0.25);
+    ctx.lineWidth = 24;
+    ctx.strokeStyle = '#facc15';
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.fillStyle = '#831843';
+    ctx.font = 'bold 22px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('MONITAS FLUR', 128, 245);
+  } else {
+    ctx.fillStyle = '#6f432b';
+    ctx.beginPath();
+    ctx.arc(128, 140, 48, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f4c7a4';
+    ctx.beginPath();
+    ctx.ellipse(128, 152, 34, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1f4729';
+    ctx.font = 'bold 20px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('HALLO FREUNDE!', 128, 245);
+  }
+  return finalizeTexture(canvas, anisotropy);
+}
