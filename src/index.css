@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: "Fraunces", Georgia, serif;
+    --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.math-grid-paper {
+  background-color: #fffdf8;
+  background-image:
+    linear-gradient(to right, rgba(96, 165, 250, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(96, 165, 250, 0.22) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.diary-lined-paper {
+  background-color: #fff9f5;
+  background-image: linear-gradient(to bottom, transparent 31px, rgba(244, 114, 182, 0.18) 32px);
+  background-size: 100% 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

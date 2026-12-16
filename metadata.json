@@ -1,0 +1,6 @@
+{
+  "name": "Monitas Zimmer",
+  "description": "Ein liebevolles 3D-Spiel in Monitas gemütlichem Affenmädchen-Zimmer mit Tagebuch, Laptop-Hausaufgaben, Kissenhöhle, Koala-Geschichten und Bananen-Rätseln.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
