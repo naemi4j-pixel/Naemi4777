@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { buildConnectedGarden, GardenHandles } from '../three/gardenBuilder';
 import { buildConnectedHouse, HouseHandles } from '../three/houseBuilder';
 import { buildMonitasRoom, RoomHandles } from '../three/models';
 import { houseNavGrid } from '../three/pathfinding';
@@ -9,6 +10,15 @@ import { InteractiveId, MonitaAction, MonitaMood, RoomId, TimeOfDay } from '../t
 import { soundEngine } from '../utils/sound';
 
 export type CameraPreset = RoomId | 'house';
+
+export type ClimbableId =
+  | 'climb_bedroom'
+  | 'climb_hallway'
+  | 'climb_livingroom'
+  | 'garden_tree_small'
+  | 'garden_tree_medium'
+  | 'garden_tree_tall'
+  | 'garden_tree_high';
 
 interface RoomViewportProps {
   pendingCommand: { id: InteractiveId; seq: number } | null;
@@ -20,8 +30,9 @@ interface RoomViewportProps {
   toyInShelf: boolean;
   tableIsSet: boolean;
   inBox: boolean;
+  bananaPlantGrown: boolean;
   activeChairId: 'chair_1' | 'chair_2' | 'chair_3' | 'chair_4' | null;
-  activeClimbId: 'climb_bedroom' | 'climb_hallway' | 'climb_livingroom' | null;
+  activeClimbId: ClimbableId | null;
   activeSwingId: 'living_vine' | 'living_rope' | null;
   actionState: MonitaAction;
   mood: MonitaMood;
@@ -32,8 +43,10 @@ interface RoomViewportProps {
   cameraPresetSeq: number;
   onStartWalk: (id: InteractiveId) => void;
   onStartFloorWalk: () => void;
+  onStartTreehouseRoam: () => void;
   onArriveAtObject: (id: InteractiveId) => void;
-  onActionFinished: (action: 'climbing' | 'swinging' | 'walking') => void;
+  onActionFinished: (action: 'climbing' | 'swinging' | 'walking' | 'descend_treehouse') => void;
+  onTreehouseChange: (onTreehouse: boolean) => void;
   onMonitaClick: () => void;
   onHoverChange: (id: InteractiveId | null) => void;
 }
@@ -89,6 +102,19 @@ const TARGET_SPOTS: Record<
   climb_livingroom: { pos: [-12.82, 0, 3.85], lookAt: [-12.15, 1.2, 3.85] },
   living_vine: { pos: [-12.25, 0, 6.35], lookAt: [-12.25, 1.8, 6.95] },
   living_rope: { pos: [-17.35, 0, 4.3], lookAt: [-17.35, 1.8, 3.65] },
+  // Garden
+  garden_door: { pos: [-18.15, 0, 10.65], lookAt: [-15.5, 0.8, 13.5] },
+  treehouse_climb: { pos: [-19.05, 0, 17.5], lookAt: [-20.4, 2.5, 17.5] },
+  treehouse_telescope: { pos: [-19.05, 0, 17.5], lookAt: [-19.15, 3.85, 16.45] },
+  garden_flowers: { pos: [-13.2, 0, 13.85], lookAt: [-13.2, 0.3, 12.6] },
+  banana_plant: { pos: [-10.0, 0, 13.85], lookAt: [-10.4, 0.85, 12.8] },
+  garden_hammock: { pos: [-14.7, 0, 18.6], lookAt: [-14.7, 0.9, 19.6] },
+  garden_shelf: { pos: [-16.1, 0, 12.05], lookAt: [-16.1, 1.0, 11.15] },
+  butterfly_bush: { pos: [-10.75, 0, 17.6], lookAt: [-9.5, 1.0, 17.6] },
+  garden_tree_small: { pos: [-8.95, 0, 11.4], lookAt: [-8.0, 1.0, 11.4] },
+  garden_tree_medium: { pos: [-8.75, 0, 14.8], lookAt: [-7.8, 1.5, 14.8] },
+  garden_tree_tall: { pos: [-17.65, 0, 21.4], lookAt: [-18.6, 2.0, 21.4] },
+  garden_tree_high: { pos: [-10.85, 0, 21.2], lookAt: [-9.8, 2.4, 21.2] },
   monita: { pos: [0, 0, 0], lookAt: [0, 0, 1] },
 };
 
@@ -103,12 +129,16 @@ const CHAIR_SEATS: Record<
 };
 
 const CLIMB_SPOTS: Record<
-  'climb_bedroom' | 'climb_hallway' | 'climb_livingroom',
+  ClimbableId,
   { baseX: number; baseZ: number; poleX: number; poleZ: number; yaw: number; maxY: number }
 > = {
   climb_bedroom: { baseX: 3.16, baseZ: 2.65, poleX: 3.36, poleZ: 2.65, yaw: Math.PI / 2, maxY: 1.55 },
   climb_hallway: { baseX: -11.1, baseZ: -0.78, poleX: -11.1, poleZ: -1.04, yaw: Math.PI, maxY: 1.48 },
   climb_livingroom: { baseX: -12.82, baseZ: 3.85, poleX: -12.42, poleZ: 3.85, yaw: Math.PI / 2, maxY: 1.45 },
+  garden_tree_small: { baseX: -8.95, baseZ: 11.4, poleX: -8.32, poleZ: 11.4, yaw: Math.PI / 2, maxY: 1.02 },
+  garden_tree_medium: { baseX: -8.75, baseZ: 14.8, poleX: -8.14, poleZ: 14.8, yaw: Math.PI / 2, maxY: 1.78 },
+  garden_tree_tall: { baseX: -17.65, baseZ: 21.4, poleX: -18.24, poleZ: 21.4, yaw: -Math.PI / 2, maxY: 2.48 },
+  garden_tree_high: { baseX: -10.85, baseZ: 21.2, poleX: -10.22, poleZ: 21.2, yaw: Math.PI / 2, maxY: 3.12 },
 };
 
 const SWING_SPOTS: Record<
@@ -125,7 +155,8 @@ const CAMERA_PRESETS: Record<CameraPreset, { pos: [number, number, number]; targ
   bathroom: { pos: [-7.3, 4.35, 0.65], target: [-7.3, 0.85, -4.65] },
   kitchen: { pos: [-16.05, 4.45, 4.5], target: [-16.05, 0.95, -1.7] },
   livingroom: { pos: [-15.75, 3.9, 1.35], target: [-15.85, 0.95, 6.2] },
-  house: { pos: [-8.2, 13.8, 13.8], target: [-8.8, 0.4, 0.5] },
+  garden: { pos: [-5.6, 6.1, 17.5], target: [-15.8, 1.4, 15.8] },
+  house: { pos: [-4.5, 19.2, 24.5], target: [-11.5, 0.6, 7.2] },
 };
 
 // Reusable scratch math objects (zero GC inside animation loop)
@@ -136,7 +167,21 @@ const _camRight = new THREE.Vector3();
 const _camGoalPos = new THREE.Vector3();
 const _camGoalTarget = new THREE.Vector3();
 const _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _deckPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -3.29);
 const _floorHit = new THREE.Vector3();
+const _deckHit = new THREE.Vector3();
+const _noseWorld = new THREE.Vector3();
+
+function isTreehouseWalkable(x: number, z: number): boolean {
+  const onBalcony = x >= -19.86 && x <= -18.88 && z >= 16.08 && z <= 18.92;
+  const inDoorway = x >= -20.15 && x <= -19.75 && z >= 16.92 && z <= 18.08;
+  const inCabin = x >= -21.82 && x <= -20.02 && z >= 16.36 && z <= 18.64;
+  if (!onBalcony && !inDoorway && !inCabin) return false;
+  const dxTel = x + 19.15;
+  const dzTel = z - 16.45;
+  if (dxTel * dxTel + dzTel * dzTel < 0.34 * 0.34) return false;
+  return true;
+}
 
 const _skyTopGoal = new THREE.Color();
 const _skyHorizonGoal = new THREE.Color();
@@ -168,6 +213,7 @@ export default function RoomViewport({
   toyInShelf,
   tableIsSet,
   inBox,
+  bananaPlantGrown,
   activeChairId,
   activeClimbId,
   activeSwingId,
@@ -180,8 +226,10 @@ export default function RoomViewport({
   cameraPresetSeq,
   onStartWalk,
   onStartFloorWalk,
+  onStartTreehouseRoam,
   onArriveAtObject,
   onActionFinished,
+  onTreehouseChange,
   onMonitaClick,
   onHoverChange,
 }: RoomViewportProps) {
@@ -196,6 +244,7 @@ export default function RoomViewport({
     toyInShelf,
     tableIsSet,
     inBox,
+    bananaPlantGrown,
     activeChairId,
     activeClimbId,
     activeSwingId,
@@ -213,6 +262,7 @@ export default function RoomViewport({
     toyInShelf,
     tableIsSet,
     inBox,
+    bananaPlantGrown,
     activeChairId,
     activeClimbId,
     activeSwingId,
@@ -225,16 +275,20 @@ export default function RoomViewport({
   const callbacksRef = useRef({
     onStartWalk,
     onStartFloorWalk,
+    onStartTreehouseRoam,
     onArriveAtObject,
     onActionFinished,
+    onTreehouseChange,
     onMonitaClick,
     onHoverChange,
   });
   callbacksRef.current = {
     onStartWalk,
     onStartFloorWalk,
+    onStartTreehouseRoam,
     onArriveAtObject,
     onActionFinished,
+    onTreehouseChange,
     onMonitaClick,
     onHoverChange,
   };
@@ -248,6 +302,7 @@ export default function RoomViewport({
     destX: number;
     destZ: number;
     active: boolean;
+    onDeck?: boolean;
   } | null>(null);
 
   const cameraMoveRef = useRef<{
@@ -271,7 +326,6 @@ export default function RoomViewport({
     lastCommandSeqRef.current = pendingCommand.seq;
     if (pendingCommand.id !== 'monita') {
       if (pendingCommand.id === 'cardboard_box' && inBox) {
-        // Already inside cardboard box — jump right out joyfully!
         walkQueueRef.current = null;
         onArriveAtObject('cardboard_box');
       } else {
@@ -290,8 +344,11 @@ export default function RoomViewport({
     }
   }
 
+  const userCamOverrideRef = useRef(false);
+
   if (cameraPresetSeq !== lastCamSeqRef.current) {
     lastCamSeqRef.current = cameraPresetSeq;
+    userCamOverrideRef.current = true;
     const preset = CAMERA_PRESETS[cameraPreset];
     cameraMoveRef.current = {
       active: true,
@@ -326,11 +383,11 @@ export default function RoomViewport({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x7cc4f5);
-    scene.fog = new THREE.FogExp2(0x9bd7fb, 0.0065);
+    scene.fog = new THREE.FogExp2(0x9bd7fb, 0.0055);
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
-    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 160);
+    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 180);
     camera.position.set(...CAMERA_PRESETS.bedroom.pos);
 
     const renderer = new THREE.WebGLRenderer({
@@ -361,6 +418,22 @@ export default function RoomViewport({
       handles.disposables.materials,
       handles.disposables.textures,
     );
+    const garden: GardenHandles = buildConnectedGarden(
+      scene,
+      handles.hitboxes,
+      handles.disposables.geometries,
+      handles.disposables.materials,
+      handles.disposables.textures,
+    );
+
+    // Widen key light shadow frustum slightly to cover the house + garden gracefully
+    handles.roomLights.key.shadow.camera.left = -26;
+    handles.roomLights.key.shadow.camera.right = 8;
+    handles.roomLights.key.shadow.camera.top = 26;
+    handles.roomLights.key.shadow.camera.bottom = -10;
+    handles.roomLights.key.shadow.camera.far = 42;
+    handles.roomLights.key.position.set(4, 14, 10);
+    handles.roomLights.key.shadow.camera.updateProjectionMatrix();
 
     // =========================================================================
     // DYNAMIC SKY DOME BACKGROUND (Morning / Day / Evening / Night) + STARS + SUN/MOON
@@ -368,9 +441,9 @@ export default function RoomViewport({
     const skyUniforms = {
       uTopColor: { value: new THREE.Color(0x3a8ee6) },
       uHorizonColor: { value: new THREE.Color(0x9bd7fb) },
-      uBottomColor: { value: new THREE.Color(0x63a375) },
+      uBottomColor: { value: new THREE.Color(0x5f9c54) },
     };
-    const skyDomeGeo = new THREE.SphereGeometry(78, 32, 20);
+    const skyDomeGeo = new THREE.SphereGeometry(95, 32, 20);
     const skyDomeMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -390,7 +463,7 @@ export default function RoomViewport({
         uniform vec3 uBottomColor;
         varying vec3 vWorldPos;
         void main() {
-          float h = normalize(vWorldPos - vec3(-8.0, 0.0, 0.0)).y;
+          float h = normalize(vWorldPos - vec3(-10.0, 0.0, 8.0)).y;
           vec3 col = mix(uHorizonColor, uTopColor, smoothstep(0.0, 0.55, max(h, 0.0)));
           col = mix(col, uBottomColor, smoothstep(0.0, -0.32, min(h, 0.0)));
           gl_FragColor = vec4(col, 1.0);
@@ -398,25 +471,24 @@ export default function RoomViewport({
       `,
     });
     const skyDome = new THREE.Mesh(skyDomeGeo, skyDomeMat);
-    skyDome.position.set(-8, 0, 0);
+    skyDome.position.set(-10, 0, 8);
     scene.add(skyDome);
 
-    // Twinkling stars in the upper sky dome (visible during evening & night)
-    const starCount = 260;
+    const starCount = 300;
     const starPositions = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.random() * Math.PI * 0.44;
-      const r = 64;
-      starPositions[i * 3] = -8 + r * Math.sin(phi) * Math.cos(theta);
+      const r = 80;
+      starPositions[i * 3] = -10 + r * Math.sin(phi) * Math.cos(theta);
       starPositions[i * 3 + 1] = Math.max(2, r * Math.cos(phi));
-      starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      starPositions[i * 3 + 2] = 8 + r * Math.sin(phi) * Math.sin(theta);
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
     const starMat = new THREE.PointsMaterial({
       color: 0xfff8d6,
-      size: 0.55,
+      size: 0.6,
       transparent: true,
       opacity: 0,
       fog: false,
@@ -424,18 +496,16 @@ export default function RoomViewport({
     const stars = new THREE.Points(starGeo, starMat);
     scene.add(stars);
 
-    // Glowing Sky Sun & Crescent/Full Moon moving across the sky background
-    const skySunGeo = new THREE.SphereGeometry(2.4, 20, 16);
+    const skySunGeo = new THREE.SphereGeometry(2.6, 20, 16);
     const skySunMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false });
     const skySun = new THREE.Mesh(skySunGeo, skySunMat);
     scene.add(skySun);
 
-    const skyMoonGeo = new THREE.SphereGeometry(1.75, 18, 14);
+    const skyMoonGeo = new THREE.SphereGeometry(1.9, 18, 14);
     const skyMoonMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, fog: false });
     const skyMoon = new THREE.Mesh(skyMoonGeo, skyMoonMat);
     scene.add(skyMoon);
 
-    // Subtle glowing floor ring marker when player clicks a walkable spot on the floor
     const walkRingGeo = new THREE.RingGeometry(0.16, 0.25, 24);
     const walkRingMat = new THREE.MeshBasicMaterial({
       color: 0xf43f5e,
@@ -458,17 +528,18 @@ export default function RoomViewport({
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.06;
     controls.target.set(...CAMERA_PRESETS.bedroom.target);
-    controls.minDistance = 1.8;
-    controls.maxDistance = 24.0;
-    controls.minPolarAngle = 0.2;
-    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.minDistance = 1.6;
+    controls.maxDistance = 36.0;
+    controls.minPolarAngle = 0.08;
+    controls.maxPolarAngle = Math.PI * 0.82;
+    controls.screenSpacePanning = true;
     controls.update();
 
     controls.addEventListener('start', () => {
       cameraMoveRef.current.active = false;
     });
 
-    // Keyboard WASD / Arrow Keys for direct real-time steering!
+    // Keyboard WASD / Arrow Keys for direct real-time steering
     const keysHeld = new Set<string>();
     let spaceHopTimer = 0;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -487,7 +558,6 @@ export default function RoomViewport({
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
-    // Raycaster strictly limited to layer 1 simplified hitboxes (+ ground plane fallback for walking anywhere)
     const raycaster = new THREE.Raycaster();
     raycaster.layers.set(1);
     const pointer = new THREE.Vector2();
@@ -512,7 +582,10 @@ export default function RoomViewport({
 
       updatePointer(ev);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(handles.hitboxes, false);
+      const onDeck = handles.monita.root.position.y > 2.75;
+      const hits = raycaster
+        .intersectObjects(handles.hitboxes, false)
+        .filter((h) => !(onDeck && h.object.userData.interactiveId === 'treehouse_climb'));
       const nextId = hits.length > 0 ? (hits[0].object.userData.interactiveId as InteractiveId) : null;
       if (nextId !== currentHovered) {
         currentHovered = nextId;
@@ -528,7 +601,10 @@ export default function RoomViewport({
 
       updatePointer(ev);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(handles.hitboxes, false);
+      const onDeck = handles.monita.root.position.y > 2.75;
+      const hits = raycaster
+        .intersectObjects(handles.hitboxes, false)
+        .filter((h) => !(onDeck && h.object.userData.interactiveId === 'treehouse_climb'));
       if (hits.length > 0) {
         const id = hits[0].object.userData.interactiveId as InteractiveId;
         soundEngine.playClick();
@@ -556,7 +632,35 @@ export default function RoomViewport({
         return;
       }
 
-      // No interactive object hit -> check if user clicked a walkable spot on the floor!
+      if (onDeck && raycaster.ray.intersectPlane(_deckPlane, _deckHit)) {
+        if (isTreehouseWalkable(_deckHit.x, _deckHit.z)) {
+          soundEngine.playClick();
+          walkRing.position.set(_deckHit.x, 3.305, _deckHit.z);
+          walkRingTimer = 0.65;
+          callbacksRef.current.onStartTreehouseRoam();
+          const curX = handles.monita.root.position.x;
+          const crossingDoor = (curX < -19.95 && _deckHit.x > -19.95) || (curX > -19.95 && _deckHit.x < -19.95);
+          const deckWaypoints: [number, number][] = crossingDoor
+            ? [
+                [-19.95, 17.5],
+                [_deckHit.x, _deckHit.z],
+              ]
+            : [[_deckHit.x, _deckHit.z]];
+          walkQueueRef.current = {
+            id: null,
+            waypoints: deckWaypoints,
+            waypointIdx: 0,
+            lookTarget: null,
+            needPathCompute: false,
+            destX: _deckHit.x,
+            destZ: _deckHit.z,
+            active: true,
+            onDeck: true,
+          };
+          return;
+        }
+      }
+
       if (raycaster.ray.intersectPlane(_groundPlane, _floorHit)) {
         if (houseNavGrid.isPointWalkable(_floorHit.x, _floorHit.z)) {
           soundEngine.playClick();
@@ -639,6 +743,8 @@ export default function RoomViewport({
     let lastSwingState = false;
     let stumbleClock = 0;
     let lastStumbleState = false;
+    let chaseClock = 0;
+    let lastChaseState = false;
     let stepTimer = 0;
     let walkPhase = 0;
     let blinkTimer = 2.5;
@@ -646,6 +752,10 @@ export default function RoomViewport({
     let boxExitTimer = 0;
     let wasInBox = false;
     let keyWasMoving = false;
+    let wasInTreehouseCam = false;
+    let lastReportedOnTreehouse = false;
+    let savedCamBeforeTreehouse: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
+    let fireflyGlobalAlpha = 0;
     const clock = new THREE.Clock();
     let frameId = 0;
     let disposed = false;
@@ -674,7 +784,6 @@ export default function RoomViewport({
       const st = stateRef.current;
       const m = handles.monita;
 
-      // Floor click ring indicator
       if (walkRingTimer > 0) {
         walkRingTimer = Math.max(0, walkRingTimer - dt);
         walkRingMat.opacity = (walkRingTimer / 0.65) * 0.85;
@@ -684,7 +793,6 @@ export default function RoomViewport({
         walkRingMat.opacity = 0;
       }
 
-      // Direct Monita click expression trigger
       if (handledExpr < expressionRequestRef.current) {
         handledExpr = expressionRequestRef.current;
         exprMode = (exprMode + 1) % 4;
@@ -692,7 +800,61 @@ export default function RoomViewport({
       }
       if (exprTimer > 0) exprTimer = Math.max(0, exprTimer - dt);
 
-      // 1. Camera Preset Smooth Interpolation
+      // 1. Camera Preset Smooth Interpolation + Treehouse Elevated View + Sky-Look Support
+      const isTreehouseAction =
+        st.actionState === 'treehouse_lookout' ||
+        st.actionState === 'telescope_watching' ||
+        st.actionState === 'treehouse_roam';
+      const nearTreehouse = Math.hypot(m.root.position.x + 20.0, m.root.position.z - 17.5) < 3.6;
+      const monitaHighInTreehouse = m.root.position.y > 2.2 && nearTreehouse;
+      const showTreehouseCanopyHide =
+        isTreehouseAction || monitaHighInTreehouse || (st.actionState === 'descending_treehouse' && m.root.position.y > 1.0);
+
+      garden.treehouseCanopy.visible = !showTreehouseCanopyHide;
+
+      const wantTreehouseCam = isTreehouseAction || monitaHighInTreehouse;
+      if (wantTreehouseCam && !wasInTreehouseCam) {
+        wasInTreehouseCam = true;
+        userCamOverrideRef.current = false;
+        if (!savedCamBeforeTreehouse) {
+          savedCamBeforeTreehouse = {
+            pos: camera.position.clone(),
+            target: controls.target.clone(),
+          };
+        }
+        cameraMoveRef.current = {
+          active: true,
+          pos: new THREE.Vector3(-13.4, 7.35, 20.9),
+          target: new THREE.Vector3(-19.55, 3.75, 17.45),
+        };
+      } else if (!wantTreehouseCam && wasInTreehouseCam && m.root.position.y < 1.35 && st.actionState !== 'descending_treehouse') {
+        wasInTreehouseCam = false;
+        if (!userCamOverrideRef.current) {
+          const restore = savedCamBeforeTreehouse ?? {
+            pos: new THREE.Vector3(...CAMERA_PRESETS.garden.pos),
+            target: new THREE.Vector3(...CAMERA_PRESETS.garden.target),
+          };
+          cameraMoveRef.current = {
+            active: true,
+            pos: restore.pos,
+            target: restore.target,
+          };
+        }
+        savedCamBeforeTreehouse = null;
+      }
+
+      const activeWalkNow = walkQueueRef.current;
+      const showTreehouseUi =
+        isTreehouseAction ||
+        (m.root.position.y > 2.75 &&
+          nearTreehouse &&
+          st.actionState !== 'descending_treehouse' &&
+          !(activeWalkNow && activeWalkNow.active && !activeWalkNow.onDeck));
+      if (showTreehouseUi !== lastReportedOnTreehouse) {
+        lastReportedOnTreehouse = showTreehouseUi;
+        callbacksRef.current.onTreehouseChange(showTreehouseUi);
+      }
+
       if (cameraMoveRef.current.active) {
         _camGoalPos.copy(cameraMoveRef.current.pos);
         _camGoalTarget.copy(cameraMoveRef.current.target);
@@ -707,6 +869,12 @@ export default function RoomViewport({
         }
       }
       controls.update();
+      if (camera.position.y < 0.48) {
+        const lift = 0.48 - camera.position.y;
+        camera.position.y = 0.48;
+        controls.target.y = Math.min(18.0, controls.target.y + lift);
+      }
+      controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.4, 18.0);
 
       // 2. Flower Crown, Table Settings, Toy Shelf Position & Bubbles Visibility
       m.flowerCrown.visible = st.flowerCrownOn;
@@ -728,9 +896,53 @@ export default function RoomViewport({
         house.toyGroup.rotation.z = THREE.MathUtils.damp(house.toyGroup.rotation.z, 0, 6, dt);
       }
 
-      // Rubber ducky bob
       house.rubberDuck.position.y = 0.61 + Math.sin(elapsed * 3.2) * 0.018;
       house.rubberDuck.rotation.z = Math.sin(elapsed * 2.4) * 0.08;
+
+      // Garden Banana Plant Growth & Watering Can Animation
+      const bananaScale = st.bananaPlantGrown ? 1.25 : 0.52;
+      for (let i = 0; i < garden.bananaBunches.length; i++) {
+        const b = garden.bananaBunches[i];
+        const s = THREE.MathUtils.damp(b.scale.x, bananaScale, 3.5, dt);
+        b.scale.setScalar(s);
+      }
+
+      const isWatering = st.actionState === 'watering_plant';
+      garden.waterDroplets.visible = isWatering;
+      if (isWatering) {
+        garden.wateringCan.position.x = THREE.MathUtils.damp(garden.wateringCan.position.x, -10.05, 8, dt);
+        garden.wateringCan.position.y = THREE.MathUtils.damp(garden.wateringCan.position.y, 0.72, 8, dt);
+        garden.wateringCan.position.z = THREE.MathUtils.damp(garden.wateringCan.position.z, 13.35, 8, dt);
+        garden.wateringCan.rotation.z = THREE.MathUtils.damp(garden.wateringCan.rotation.z, 0.65, 8, dt);
+        garden.waterDroplets.children.forEach((drop, idx) => {
+          drop.position.y = -((elapsed * 1.4 + idx * 0.12) % 0.55);
+        });
+      } else {
+        garden.wateringCan.position.x = THREE.MathUtils.damp(garden.wateringCan.position.x, garden.wateringCanHome.x, 7, dt);
+        garden.wateringCan.position.y = THREE.MathUtils.damp(garden.wateringCan.position.y, garden.wateringCanHome.y, 7, dt);
+        garden.wateringCan.position.z = THREE.MathUtils.damp(garden.wateringCan.position.z, garden.wateringCanHome.z, 7, dt);
+        garden.wateringCan.rotation.z = THREE.MathUtils.damp(garden.wateringCan.rotation.z, 0, 7, dt);
+      }
+
+      // Hammock gentle sway (extra gentle rock when Monita is lying inside)
+      const hammockAmp = st.actionState === 'hammock_swing' ? 0.22 : 0.035;
+      garden.hammockPivot.rotation.x = Math.sin(elapsed * 2.1) * hammockAmp;
+
+      // Garden Butterflies fluttering around flowering bush
+      const bfSpeedMul = st.timeOfDay === 'night' ? 0.35 : 1.0;
+      for (let i = 0; i < garden.butterflies.length; i++) {
+        const bf = garden.butterflies[i];
+        const a = elapsed * bf.speed * bfSpeedMul + bf.phase;
+        bf.group.position.set(
+          bf.center.x + Math.sin(a) * bf.radius,
+          bf.center.y + Math.sin(a * 2.1) * 0.24,
+          bf.center.z + Math.cos(a * 0.85) * bf.radius,
+        );
+        bf.group.rotation.y = -a + Math.PI / 2;
+        const flap = Math.sin(elapsed * 16 + bf.phase) * 0.68;
+        bf.leftWing.rotation.y = flap;
+        bf.rightWing.rotation.y = -flap;
+      }
 
       // 3. Laptop Lid & Screen Glow
       const targetLidRot = st.laptopOpen ? -0.18 : 0.42;
@@ -742,7 +954,7 @@ export default function RoomViewport({
         dt,
       );
 
-      // 4. Dynamic Sky Background + Time-of-Day Lighting + Auto Lamps
+      // 4. Dynamic Sky Background + Time-of-Day Lighting + Auto Lamps + Garden Fairy Lights & Fireflies
       const isNight = st.timeOfDay === 'night';
       const isEvening = st.timeOfDay === 'evening';
       const isMorning = st.timeOfDay === 'morning';
@@ -811,16 +1023,15 @@ export default function RoomViewport({
       }
       starMat.opacity = THREE.MathUtils.damp(starMat.opacity, starTargetOpacity, 2.5, dt);
 
-      // Position sky Sun & Moon across the distant sky dome
-      const sunTargetX = -8 + Math.cos(sunOrbitAngle) * 52;
-      const sunTargetY = Math.sin(sunOrbitAngle) * 34;
+      const sunTargetX = -10 + Math.cos(sunOrbitAngle) * 58;
+      const sunTargetY = Math.sin(sunOrbitAngle) * 36;
       skySun.position.x = THREE.MathUtils.damp(skySun.position.x, sunTargetX, 2.2, dt);
       skySun.position.y = THREE.MathUtils.damp(skySun.position.y, sunTargetY, 2.2, dt);
-      skySun.position.z = -38;
+      skySun.position.z = -46;
       skySun.visible = skySun.position.y > -3;
 
-      const moonTargetY = isNight ? 24 : isEvening ? 9 : -12;
-      skyMoon.position.set(8, THREE.MathUtils.damp(skyMoon.position.y, moonTargetY, 2.2, dt), -42);
+      const moonTargetY = isNight ? 26 : isEvening ? 9 : -12;
+      skyMoon.position.set(10, THREE.MathUtils.damp(skyMoon.position.y, moonTargetY, 2.2, dt), -48);
       skyMoon.visible = skyMoon.position.y > -3;
 
       const bedDark = st.lightsOff || st.bedroomManualLightOff;
@@ -846,7 +1057,6 @@ export default function RoomViewport({
         dt,
       );
 
-      // House-wide automatic lamps (evening & night)
       const houseLampTarget = autoLampOn ? (isNight ? 1.65 : 1.35) : 0.0;
       const bulbEmissiveTarget = autoLampOn ? 1.25 : 0.2;
       for (let i = 0; i < house.autoLamps.length; i++) {
@@ -857,6 +1067,76 @@ export default function RoomViewport({
           4,
           dt,
         );
+      }
+
+      // Garden String Lights (auto evening & night!) + Nighttime Fireflies
+      const gardenLampTarget = autoLampOn ? (isNight ? 1.55 : 1.25) : 0;
+      for (let i = 0; i < garden.gardenLampLights.length; i++) {
+        garden.gardenLampLights[i].intensity = THREE.MathUtils.damp(
+          garden.gardenLampLights[i].intensity,
+          gardenLampTarget,
+          4,
+          dt,
+        );
+      }
+      const gardenBulbEmissive = autoLampOn ? 1.35 : 0.1;
+      for (let i = 0; i < garden.gardenBulbMats.length; i++) {
+        garden.gardenBulbMats[i].emissiveIntensity = THREE.MathUtils.damp(
+          garden.gardenBulbMats[i].emissiveIntensity,
+          gardenBulbEmissive,
+          4,
+          dt,
+        );
+      }
+
+      const fireflyTargetAlpha = isNight ? 1.0 : isEvening ? 0.42 : 0;
+      fireflyGlobalAlpha = THREE.MathUtils.damp(fireflyGlobalAlpha, fireflyTargetAlpha, 2.8, dt);
+      if (fireflyGlobalAlpha > 0.015) {
+        for (let i = 0; i < garden.fireflies.length; i++) {
+          const f = garden.fireflies[i];
+          f.group.visible = true;
+          const fx = THREE.MathUtils.clamp(
+            f.base.x +
+              Math.sin(elapsed * f.speedX + f.phase) * f.ampX +
+              Math.cos(elapsed * f.speedX * 0.55 + f.phase * 1.7) * 0.65,
+            -23.4,
+            -6.6,
+          );
+          const fy = Math.max(
+            0.42,
+            f.base.y +
+              Math.sin(elapsed * f.speedY + f.phase * 1.3) * f.ampY +
+              Math.cos(elapsed * 0.45 + f.phase) * 0.25,
+          );
+          const fz = THREE.MathUtils.clamp(
+            f.base.z +
+              Math.cos(elapsed * f.speedZ + f.phase * 0.9) * f.ampZ +
+              Math.sin(elapsed * f.speedZ * 0.6 + f.phase * 1.4) * 0.65,
+            10.0,
+            23.0,
+          );
+          f.group.position.set(fx, fy, fz);
+          const twinkle = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(elapsed * f.twinkleSpeed + f.phase * 2.3));
+          f.coreMat.opacity = fireflyGlobalAlpha * (0.45 + 0.55 * twinkle);
+          f.haloMat.opacity = fireflyGlobalAlpha * twinkle * 0.95;
+          const haloSize = 0.32 + twinkle * 0.34;
+          f.halo.scale.set(haloSize, haloSize, 1);
+        }
+        for (let i = 0; i < garden.fireflySwarmLights.length; i++) {
+          const fl = garden.fireflySwarmLights[i];
+          const targetInt = fireflyGlobalAlpha * (0.55 + 0.2 * Math.sin(elapsed * 1.8 + i * 2.1));
+          fl.intensity = THREE.MathUtils.damp(fl.intensity, targetInt, 3, dt);
+          fl.position.x = (i === 0 ? -14.2 : -11.5) + Math.sin(elapsed * 0.35 + i * 2.4) * 2.4;
+          fl.position.y = 1.35 + Math.sin(elapsed * 0.7 + i) * 0.45;
+          fl.position.z = (i === 0 ? 14.8 : 18.8) + Math.cos(elapsed * 0.3 + i * 1.7) * 2.2;
+        }
+      } else {
+        for (let i = 0; i < garden.fireflies.length; i++) {
+          garden.fireflies[i].group.visible = false;
+        }
+        for (let i = 0; i < garden.fireflySwarmLights.length; i++) {
+          garden.fireflySwarmLights[i].intensity = 0;
+        }
       }
 
       // 5. Pillow Cave Animation + Fairy Lights
@@ -933,13 +1213,15 @@ export default function RoomViewport({
         house.cardboardBox.rotation.x = THREE.MathUtils.damp(house.cardboardBox.rotation.x, 0, 10, dt);
       }
 
-      // 9. Keyboard WASD / Arrow Steering
+      // 9. Keyboard WASD / Arrow Steering (Disabled while high in treehouse unless descended)
       let keyMoveX = 0;
       let keyMoveZ = 0;
       if (!st.inBox) {
-        const fwdInput = (keysHeld.has('KeyW') || keysHeld.has('ArrowUp') ? 1 : 0) -
+        const fwdInput =
+          (keysHeld.has('KeyW') || keysHeld.has('ArrowUp') ? 1 : 0) -
           (keysHeld.has('KeyS') || keysHeld.has('ArrowDown') ? 1 : 0);
-        const sideInput = (keysHeld.has('KeyD') || keysHeld.has('ArrowRight') ? 1 : 0) -
+        const sideInput =
+          (keysHeld.has('KeyD') || keysHeld.has('ArrowRight') ? 1 : 0) -
           (keysHeld.has('KeyA') || keysHeld.has('ArrowLeft') ? 1 : 0);
         if (fwdInput !== 0 || sideInput !== 0) {
           camera.getWorldDirection(_camFwd);
@@ -957,27 +1239,40 @@ export default function RoomViewport({
         }
       }
 
+      const onTreehouseDeck =
+        m.root.position.y > 2.75 && Math.hypot(m.root.position.x + 20.0, m.root.position.z - 17.5) < 3.6;
+
       const usingKeys = keyMoveX !== 0 || keyMoveZ !== 0;
       if (usingKeys) {
         walkQueueRef.current = null;
         if (!keyWasMoving) {
           keyWasMoving = true;
-          callbacksRef.current.onStartFloorWalk();
+          if (onTreehouseDeck) {
+            callbacksRef.current.onStartTreehouseRoam();
+          } else {
+            callbacksRef.current.onStartFloorWalk();
+          }
         }
       } else if (keyWasMoving) {
         keyWasMoving = false;
-        callbacksRef.current.onActionFinished('walking');
+        if (!onTreehouseDeck) {
+          callbacksRef.current.onActionFinished('walking');
+        }
       }
 
-      // 10. Monita Movement, Climbing, Swinging & Poses
+      // 10. Monita Movement, Climbing, Swinging, Treehouse & Garden Poses
       const walk = walkQueueRef.current;
 
-      // Reset swing pivots smoothly when not swinging
       if (st.actionState !== 'swinging') {
         house.swingVinePivot.rotation.x = THREE.MathUtils.damp(house.swingVinePivot.rotation.x, 0, 6, dt);
         house.swingVinePivot.rotation.z = THREE.MathUtils.damp(house.swingVinePivot.rotation.z, 0, 6, dt);
         house.swingRopePivot.rotation.x = THREE.MathUtils.damp(house.swingRopePivot.rotation.x, 0, 6, dt);
         house.swingRopePivot.rotation.z = THREE.MathUtils.damp(house.swingRopePivot.rotation.z, 0, 6, dt);
+      }
+
+      // Hide nose butterfly unless chasing phase 2
+      if (st.actionState !== 'chasing_butterflies') {
+        garden.noseButterfly.group.visible = false;
       }
 
       if (boxExitTimer > 0) {
@@ -999,21 +1294,23 @@ export default function RoomViewport({
         m.root.visible = true;
         const hopY = spaceHopTimer > 0 ? Math.sin((spaceHopTimer / 0.35) * Math.PI) * 0.32 : 0;
         if (spaceHopTimer > 0) spaceHopTimer = Math.max(0, spaceHopTimer - dt);
-        m.root.position.y = THREE.MathUtils.damp(m.root.position.y, hopY, 12, dt);
+        const baseDeckY = onTreehouseDeck ? 3.29 : 0;
+        m.root.position.y = THREE.MathUtils.damp(m.root.position.y, baseDeckY + hopY, 10, dt);
         m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 0, 8, dt);
         m.bodyGroup.rotation.z = THREE.MathUtils.damp(m.bodyGroup.rotation.z, 0, 8, dt);
         m.leftArm.rotation.z = THREE.MathUtils.damp(m.leftArm.rotation.z, 0, 8, dt);
         m.rightArm.rotation.z = THREE.MathUtils.damp(m.rightArm.rotation.z, 0, 8, dt);
 
-        const stepDist = 2.75 * dt;
+        const stepDist = (onTreehouseDeck ? 2.15 : 2.75) * dt;
         const candX = m.root.position.x + keyMoveX * stepDist;
         const candZ = m.root.position.z + keyMoveZ * stepDist;
-        if (houseNavGrid.isPointWalkable(candX, candZ)) {
+        const canMove = onTreehouseDeck ? isTreehouseWalkable : (x: number, z: number) => houseNavGrid.isPointWalkable(x, z);
+        if (canMove(candX, candZ)) {
           m.root.position.x = candX;
           m.root.position.z = candZ;
-        } else if (houseNavGrid.isPointWalkable(candX, m.root.position.z)) {
+        } else if (canMove(candX, m.root.position.z)) {
           m.root.position.x = candX;
-        } else if (houseNavGrid.isPointWalkable(m.root.position.x, candZ)) {
+        } else if (canMove(m.root.position.x, candZ)) {
           m.root.position.z = candZ;
         }
 
@@ -1046,74 +1343,107 @@ export default function RoomViewport({
       } else if (walk && walk.active && !st.inBox) {
         m.root.visible = true;
 
-        if (walk.needPathCompute) {
-          walk.needPathCompute = false;
-          walk.waypoints = houseNavGrid.findPath(m.root.position.x, m.root.position.z, walk.destX, walk.destZ);
-          walk.waypointIdx = 0;
-        }
+        // Smoothly climb down from treehouse first if currently high up (unless staying on treehouse!)
+        const stayingInTreehouse =
+          (walk.onDeck || walk.id === 'treehouse_climb' || walk.id === 'treehouse_telescope') && m.root.position.y > 2.5;
 
-        m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 0, 10, dt);
-        m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 0, 8, dt);
-        m.bodyGroup.rotation.z = THREE.MathUtils.damp(m.bodyGroup.rotation.z, 0, 8, dt);
-        m.bodyGroup.position.y = THREE.MathUtils.damp(m.bodyGroup.position.y, 0, 8, dt);
-        m.leftArm.rotation.z = THREE.MathUtils.damp(m.leftArm.rotation.z, 0, 8, dt);
-        m.rightArm.rotation.z = THREE.MathUtils.damp(m.rightArm.rotation.z, 0, 8, dt);
-
-        const wp = walk.waypoints[walk.waypointIdx];
-        _vecA.set(wp[0] - m.root.position.x, 0, wp[1] - m.root.position.z);
-        const dist = _vecA.length();
-
-        if (dist > 0.1) {
-          _vecA.normalize();
-          const speed = 2.6;
-          m.root.position.x += _vecA.x * Math.min(speed * dt, dist);
-          m.root.position.z += _vecA.z * Math.min(speed * dt, dist);
-
-          const targetYaw = Math.atan2(_vecA.x, _vecA.z);
-          m.root.rotation.y = dampAngle(m.root.rotation.y, targetYaw, 10, dt);
-
-          walkPhase += dt * 11.5;
-          m.leftLeg.rotation.x = Math.sin(walkPhase) * 0.58;
-          m.rightLeg.rotation.x = -Math.sin(walkPhase) * 0.58;
-          m.leftArm.rotation.x = -Math.sin(walkPhase) * 0.48;
-          m.rightArm.rotation.x = Math.sin(walkPhase) * 0.48;
-          m.bodyGroup.position.y = Math.abs(Math.sin(walkPhase)) * 0.04;
-          m.headGroup.rotation.x = 0;
-          m.headGroup.rotation.y = 0;
-          m.headGroup.rotation.z = Math.sin(walkPhase * 0.5) * 0.04;
-
-          if (!cameraMoveRef.current.active && st.cameraPreset !== 'house') {
-            _vecB.set(
-              m.root.position.x - controls.target.x,
-              0,
-              m.root.position.z - controls.target.z,
-            );
-            const followRate = Math.min(1, dt * 3.4);
-            controls.target.x += _vecB.x * followRate;
-            controls.target.z += _vecB.z * followRate;
-            camera.position.x += _vecB.x * followRate;
-            camera.position.z += _vecB.z * followRate;
-          }
-
-          stepTimer += dt;
-          if (stepTimer > 0.27) {
-            stepTimer = 0;
-            soundEngine.playStep();
-          }
-        } else if (walk.waypointIdx < walk.waypoints.length - 1) {
-          walk.waypointIdx += 1;
-        } else {
-          walk.active = false;
-          if (walk.lookTarget) {
-            _vecB.set(walk.lookTarget.x - m.root.position.x, 0, walk.lookTarget.z - m.root.position.z);
-            if (_vecB.lengthSq() > 0.001) {
-              m.root.rotation.y = Math.atan2(_vecB.x, _vecB.z);
-            }
-          }
-          if (walk.id) {
-            callbacksRef.current.onArriveAtObject(walk.id);
+        if (!stayingInTreehouse && m.root.position.y > 0.35) {
+          const exitTargetX = m.root.position.x < -19.95 && Math.abs(m.root.position.z - 17.5) > 0.45 ? -19.95 : -19.55;
+          const dxLad = exitTargetX - m.root.position.x;
+          const dzLad = 17.5 - m.root.position.z;
+          if (Math.hypot(dxLad, dzLad) > 0.2 && m.root.position.y > 3.15) {
+            const step = Math.min(2.4 * dt, Math.hypot(dxLad, dzLad));
+            const ang = Math.atan2(dxLad, dzLad);
+            m.root.position.x += Math.sin(ang) * step;
+            m.root.position.z += Math.cos(ang) * step;
+            m.root.rotation.y = dampAngle(m.root.rotation.y, ang, 10, dt);
+            walkPhase += dt * 11;
+            m.leftLeg.rotation.x = Math.sin(walkPhase) * 0.55;
+            m.rightLeg.rotation.x = -Math.sin(walkPhase) * 0.55;
+            m.leftArm.rotation.x = -Math.sin(walkPhase) * 0.45;
+            m.rightArm.rotation.x = Math.sin(walkPhase) * 0.45;
           } else {
-            callbacksRef.current.onActionFinished('walking');
+            m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -19.55, 7, dt);
+            m.root.position.z = THREE.MathUtils.damp(m.root.position.z, 17.5, 7, dt);
+            m.root.position.y = Math.max(0, m.root.position.y - 2.3 * dt);
+            m.root.rotation.y = dampAngle(m.root.rotation.y, -Math.PI / 2, 8, dt);
+            const cp = elapsed * 10;
+            m.leftArm.rotation.x = -2.1 + Math.sin(cp) * 0.6;
+            m.rightArm.rotation.x = -2.1 - Math.sin(cp) * 0.6;
+            m.leftLeg.rotation.x = -0.6 - Math.sin(cp) * 0.5;
+            m.rightLeg.rotation.x = -0.6 + Math.sin(cp) * 0.5;
+          }
+          walk.needPathCompute = true;
+        } else if (stayingInTreehouse && !walk.onDeck) {
+          // Already up on the treehouse deck — go straight to lookout or telescope!
+          walk.active = false;
+          if (walk.id) callbacksRef.current.onArriveAtObject(walk.id);
+        } else {
+          if (walk.needPathCompute && !walk.onDeck) {
+            walk.needPathCompute = false;
+            walk.waypoints = houseNavGrid.findPath(m.root.position.x, m.root.position.z, walk.destX, walk.destZ);
+            walk.waypointIdx = 0;
+          }
+
+          m.root.position.y = THREE.MathUtils.damp(m.root.position.y, walk.onDeck ? 3.29 : 0, 10, dt);
+          m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 0, 8, dt);
+          m.bodyGroup.rotation.z = THREE.MathUtils.damp(m.bodyGroup.rotation.z, 0, 8, dt);
+          m.bodyGroup.position.y = THREE.MathUtils.damp(m.bodyGroup.position.y, 0, 8, dt);
+          m.leftArm.rotation.z = THREE.MathUtils.damp(m.leftArm.rotation.z, 0, 8, dt);
+          m.rightArm.rotation.z = THREE.MathUtils.damp(m.rightArm.rotation.z, 0, 8, dt);
+
+          const wp = walk.waypoints[walk.waypointIdx];
+          _vecA.set(wp[0] - m.root.position.x, 0, wp[1] - m.root.position.z);
+          const dist = _vecA.length();
+
+          if (dist > 0.1) {
+            _vecA.normalize();
+            const speed = walk.onDeck ? 2.1 : 2.7;
+            m.root.position.x += _vecA.x * Math.min(speed * dt, dist);
+            m.root.position.z += _vecA.z * Math.min(speed * dt, dist);
+
+            const targetYaw = Math.atan2(_vecA.x, _vecA.z);
+            m.root.rotation.y = dampAngle(m.root.rotation.y, targetYaw, 10, dt);
+
+            walkPhase += dt * 11.5;
+            m.leftLeg.rotation.x = Math.sin(walkPhase) * 0.58;
+            m.rightLeg.rotation.x = -Math.sin(walkPhase) * 0.58;
+            m.leftArm.rotation.x = -Math.sin(walkPhase) * 0.48;
+            m.rightArm.rotation.x = Math.sin(walkPhase) * 0.48;
+            m.bodyGroup.position.y = Math.abs(Math.sin(walkPhase)) * 0.04;
+            m.headGroup.rotation.x = 0;
+            m.headGroup.rotation.y = 0;
+            m.headGroup.rotation.z = Math.sin(walkPhase * 0.5) * 0.04;
+
+            if (!cameraMoveRef.current.active && st.cameraPreset !== 'house') {
+              _vecB.set(m.root.position.x - controls.target.x, 0, m.root.position.z - controls.target.z);
+              const followRate = Math.min(1, dt * 3.4);
+              controls.target.x += _vecB.x * followRate;
+              controls.target.z += _vecB.z * followRate;
+              camera.position.x += _vecB.x * followRate;
+              camera.position.z += _vecB.z * followRate;
+            }
+
+            stepTimer += dt;
+            if (stepTimer > 0.27) {
+              stepTimer = 0;
+              soundEngine.playStep();
+            }
+          } else if (walk.waypointIdx < walk.waypoints.length - 1) {
+            walk.waypointIdx += 1;
+          } else {
+            walk.active = false;
+            if (walk.lookTarget) {
+              _vecB.set(walk.lookTarget.x - m.root.position.x, 0, walk.lookTarget.z - m.root.position.z);
+              if (_vecB.lengthSq() > 0.001) {
+                m.root.rotation.y = Math.atan2(_vecB.x, _vecB.z);
+              }
+            }
+            if (walk.id) {
+              callbacksRef.current.onArriveAtObject(walk.id);
+            } else if (!walk.onDeck) {
+              callbacksRef.current.onActionFinished('walking');
+            }
           }
         }
       } else if (!st.inBox) {
@@ -1130,6 +1460,10 @@ export default function RoomViewport({
         const isStumbled = st.actionState === 'stumbled';
         if (isStumbled && !lastStumbleState) stumbleClock = 0;
         lastStumbleState = isStumbled;
+
+        const isChasing = st.actionState === 'chasing_butterflies';
+        if (isChasing && !lastChaseState) chaseClock = 0;
+        lastChaseState = isChasing;
 
         if (st.actionState === 'sleeping') {
           m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -2.2, 6, dt);
@@ -1167,6 +1501,104 @@ export default function RoomViewport({
           m.leftArm.rotation.x = THREE.MathUtils.damp(m.leftArm.rotation.x, -0.45 + Math.sin(elapsed * 2) * 0.05, 6, dt);
           m.rightArm.rotation.x = THREE.MathUtils.damp(m.rightArm.rotation.x, -0.45 - Math.sin(elapsed * 2) * 0.05, 6, dt);
           m.headGroup.rotation.x = Math.sin(elapsed * 1.8) * 0.05;
+        } else if (st.actionState === 'hammock_swing') {
+          m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -14.7, 6, dt);
+          m.root.position.z = THREE.MathUtils.damp(m.root.position.z, 19.6 + Math.sin(elapsed * 2.1) * 0.14, 7, dt);
+          m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 0.92, 6, dt);
+          m.root.rotation.y = dampAngle(m.root.rotation.y, Math.PI / 2, 6, dt);
+          m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 1.25, 6, dt);
+          m.bodyGroup.rotation.z = Math.sin(elapsed * 2.1) * 0.15;
+          m.bodyGroup.position.y = THREE.MathUtils.damp(m.bodyGroup.position.y, -0.1, 6, dt);
+          m.leftArm.rotation.x = -0.35;
+          m.rightArm.rotation.x = -0.35;
+          m.leftLeg.rotation.x = -0.2;
+          m.rightLeg.rotation.x = -0.2;
+          m.headGroup.rotation.x = -0.35;
+        } else if (st.actionState === 'descending_treehouse') {
+          if (m.root.position.y > 0.12) {
+            const exitTargetX = m.root.position.x < -19.95 && Math.abs(m.root.position.z - 17.5) > 0.45 ? -19.95 : -19.55;
+            const dxLad = exitTargetX - m.root.position.x;
+            const dzLad = 17.5 - m.root.position.z;
+            if (Math.hypot(dxLad, dzLad) > 0.18 && m.root.position.y > 3.15) {
+              const step = Math.min(2.4 * dt, Math.hypot(dxLad, dzLad));
+              const ang = Math.atan2(dxLad, dzLad);
+              m.root.position.x += Math.sin(ang) * step;
+              m.root.position.z += Math.cos(ang) * step;
+              m.root.rotation.y = dampAngle(m.root.rotation.y, ang, 10, dt);
+              walkPhase += dt * 11;
+              m.leftLeg.rotation.x = Math.sin(walkPhase) * 0.55;
+              m.rightLeg.rotation.x = -Math.sin(walkPhase) * 0.55;
+              m.leftArm.rotation.x = -Math.sin(walkPhase) * 0.45;
+              m.rightArm.rotation.x = Math.sin(walkPhase) * 0.45;
+            } else {
+              m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -19.55, 8, dt);
+              m.root.position.z = THREE.MathUtils.damp(m.root.position.z, 17.5, 8, dt);
+              m.root.position.y = Math.max(0, m.root.position.y - 2.15 * dt);
+              m.root.rotation.y = dampAngle(m.root.rotation.y, -Math.PI / 2, 8, dt);
+              const cp = elapsed * 10;
+              m.leftArm.rotation.x = -2.15 + Math.sin(cp) * 0.65;
+              m.rightArm.rotation.x = -2.15 - Math.sin(cp) * 0.65;
+              m.leftLeg.rotation.x = -0.65 - Math.sin(cp) * 0.55;
+              m.rightLeg.rotation.x = -0.65 + Math.sin(cp) * 0.55;
+            }
+          } else {
+            m.root.position.set(-19.05, 0, 17.5);
+            m.root.rotation.y = dampAngle(m.root.rotation.y, Math.PI / 2, 10, dt);
+            callbacksRef.current.onActionFinished('descend_treehouse');
+          }
+        } else if (st.actionState === 'treehouse_lookout' || st.actionState === 'telescope_watching' || st.actionState === 'treehouse_roam') {
+          // Climb smoothly up tree trunk to y = 3.29 if not yet on deck
+          if (m.root.position.y < 3.18) {
+            m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -19.55, 8, dt);
+            m.root.position.z = THREE.MathUtils.damp(m.root.position.z, 17.5, 8, dt);
+            m.root.position.y = Math.min(3.29, m.root.position.y + 1.85 * dt);
+            m.root.rotation.y = dampAngle(m.root.rotation.y, -Math.PI / 2, 8, dt);
+            const cp = elapsed * 10;
+            m.leftArm.rotation.x = -2.15 + Math.sin(cp) * 0.65;
+            m.rightArm.rotation.x = -2.15 - Math.sin(cp) * 0.65;
+            m.leftLeg.rotation.x = -0.65 - Math.sin(cp) * 0.55;
+            m.rightLeg.rotation.x = -0.65 + Math.sin(cp) * 0.55;
+          } else if (st.actionState === 'telescope_watching') {
+            m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -19.42, 6, dt);
+            m.root.position.z = THREE.MathUtils.damp(m.root.position.z, 16.72, 6, dt);
+            m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 3.29, 8, dt);
+            m.root.rotation.y = dampAngle(m.root.rotation.y, Math.PI * 0.72, 6, dt);
+            m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 0.22, 6, dt);
+            m.leftLeg.rotation.x = 0;
+            m.rightLeg.rotation.x = 0;
+            m.leftArm.rotation.x = -1.35;
+            m.rightArm.rotation.x = -1.35;
+            m.headGroup.rotation.x = -0.18;
+          } else if (st.actionState === 'treehouse_roam') {
+            const hopY = spaceHopTimer > 0 ? Math.sin((spaceHopTimer / 0.35) * Math.PI) * 0.32 : 0;
+            if (spaceHopTimer > 0) spaceHopTimer = Math.max(0, spaceHopTimer - dt);
+            m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 3.29 + hopY, 10, dt);
+            m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 0, 8, dt);
+            m.bodyGroup.rotation.z = THREE.MathUtils.damp(m.bodyGroup.rotation.z, 0, 8, dt);
+            m.bodyGroup.position.y = THREE.MathUtils.damp(m.bodyGroup.position.y, Math.sin(elapsed * 2.2) * 0.012, 8, dt);
+            m.leftLeg.rotation.x = THREE.MathUtils.damp(m.leftLeg.rotation.x, 0, 8, dt);
+            m.rightLeg.rotation.x = THREE.MathUtils.damp(m.rightLeg.rotation.x, 0, 8, dt);
+            m.leftArm.rotation.x = THREE.MathUtils.damp(m.leftArm.rotation.x, Math.sin(elapsed * 1.6) * 0.05, 8, dt);
+            m.rightArm.rotation.x = THREE.MathUtils.damp(m.rightArm.rotation.x, -Math.sin(elapsed * 1.6) * 0.05, 8, dt);
+            m.leftArm.rotation.z = THREE.MathUtils.damp(m.leftArm.rotation.z, 0, 8, dt);
+            m.rightArm.rotation.z = THREE.MathUtils.damp(m.rightArm.rotation.z, 0, 8, dt);
+            m.headGroup.rotation.x = THREE.MathUtils.damp(m.headGroup.rotation.x, isNight ? -0.32 : 0, 6, dt);
+            m.headGroup.rotation.z = Math.sin(elapsed * 1.3) * 0.04;
+          } else {
+            // Proud lookout on the free treehouse platform!
+            m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -19.05, 6, dt);
+            m.root.position.z = THREE.MathUtils.damp(m.root.position.z, 17.65, 6, dt);
+            m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 3.29, 8, dt);
+            m.root.rotation.y = dampAngle(m.root.rotation.y, Math.PI * 0.38, 6, dt);
+            m.bodyGroup.rotation.x = 0;
+            m.leftLeg.rotation.x = 0;
+            m.rightLeg.rotation.x = 0;
+            m.rightArm.rotation.x = -2.05;
+            m.rightArm.rotation.z = -0.25;
+            m.leftArm.rotation.x = 0.1;
+            m.headGroup.rotation.y = Math.sin(elapsed * 0.9) * 0.35;
+            m.headGroup.rotation.x = -0.08;
+          }
         } else if (st.actionState === 'couch_jumping') {
           m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -18.08, 6, dt);
           m.root.position.z = THREE.MathUtils.damp(m.root.position.z, 6.3, 6, dt);
@@ -1183,23 +1615,25 @@ export default function RoomViewport({
           m.rightLeg.rotation.x = -Math.sin(elapsed * 6.8) * 0.35;
           m.headGroup.rotation.z = Math.sin(elapsed * 6.8) * 0.1;
         } else if (isClimbing && st.activeClimbId) {
-          // Climb UP ONCE, wave at the top, and climb BACK DOWN ONCE!
           climbClock += dt;
           const c = CLIMB_SPOTS[st.activeClimbId];
-          if (climbClock >= 5.2) {
+          const durUp = Math.max(1.4, c.maxY * 1.15);
+          const durHold = 1.1;
+          const totalDur = durUp * 2 + durHold;
+          if (climbClock >= totalDur) {
             m.root.position.set(c.baseX, 0, c.baseZ);
             m.bodyGroup.rotation.z = 0;
             callbacksRef.current.onActionFinished('climbing');
           } else {
             let heightFrac = 0;
             let atTop = false;
-            if (climbClock < 2.1) {
-              heightFrac = climbClock / 2.1;
-            } else if (climbClock < 3.2) {
+            if (climbClock < durUp) {
+              heightFrac = climbClock / durUp;
+            } else if (climbClock < durUp + durHold) {
               heightFrac = 1;
               atTop = true;
             } else {
-              heightFrac = Math.max(0, 1 - (climbClock - 3.2) / 2.0);
+              heightFrac = Math.max(0, 1 - (climbClock - durUp - durHold) / durUp);
             }
             m.root.position.x = THREE.MathUtils.damp(m.root.position.x, c.poleX, 8, dt);
             m.root.position.z = THREE.MathUtils.damp(m.root.position.z, c.poleZ, 8, dt);
@@ -1237,8 +1671,8 @@ export default function RoomViewport({
             m.bodyGroup.rotation.z = 0;
             callbacksRef.current.onActionFinished('swinging');
           } else {
-            // Smooth ramp-up & ramp-down envelope for realistic pendulum swinging
-            const env = Math.sin(Math.min(1, swingClock / 0.6) * (Math.PI / 2)) *
+            const env =
+              Math.sin(Math.min(1, swingClock / 0.6) * (Math.PI / 2)) *
               Math.sin(Math.min(1, (4.8 - swingClock) / 0.6) * (Math.PI / 2));
             const angle = Math.sin(swingClock * 3.8) * 0.62 * env;
 
@@ -1266,6 +1700,56 @@ export default function RoomViewport({
             m.rightLeg.rotation.x = -0.45 + Math.sin(swingClock * 3.8) * 0.42;
             m.headGroup.rotation.x = -0.12;
           }
+        } else if (isChasing) {
+          chaseClock += dt;
+          if (chaseClock < 2.2) {
+            // Hopping curiously after butterflies!
+            m.root.position.y = Math.abs(Math.sin(chaseClock * 7.5)) * 0.24;
+            m.bodyGroup.rotation.x = 0.12;
+            m.leftArm.rotation.x = -1.8 + Math.sin(chaseClock * 10) * 0.35;
+            m.rightArm.rotation.x = -1.8 - Math.sin(chaseClock * 10) * 0.35;
+            m.headGroup.rotation.x = -0.15;
+            garden.noseButterfly.group.visible = false;
+          } else {
+            // Freeze super still as a butterfly lands delicately on her nose!
+            m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 0, 10, dt);
+            m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 0, 8, dt);
+            m.leftArm.rotation.x = THREE.MathUtils.damp(m.leftArm.rotation.x, -0.35, 8, dt);
+            m.rightArm.rotation.x = THREE.MathUtils.damp(m.rightArm.rotation.x, -0.35, 8, dt);
+            m.headGroup.rotation.x = THREE.MathUtils.damp(m.headGroup.rotation.x, 0.12, 8, dt);
+
+            _noseWorld.set(0, -0.015, 0.24);
+            m.headGroup.localToWorld(_noseWorld);
+            const glide = Math.min(1, (chaseClock - 2.2) / 0.7);
+            garden.noseButterfly.group.visible = true;
+            garden.noseButterfly.group.position.set(
+              _noseWorld.x,
+              _noseWorld.y + (1 - glide) * 0.45,
+              _noseWorld.z + (1 - glide) * 0.35,
+            );
+            garden.noseButterfly.group.rotation.y = m.root.rotation.y + Math.PI;
+            const nFlap = Math.sin(elapsed * 10) * 0.45;
+            garden.noseButterfly.leftWing.rotation.y = nFlap;
+            garden.noseButterfly.rightWing.rotation.y = -nFlap;
+          }
+        } else if (st.actionState === 'picking_flowers') {
+          m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 0, 8, dt);
+          m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 0.42, 6, dt);
+          m.bodyGroup.position.y = -0.06;
+          m.leftArm.rotation.x = -1.2 + Math.sin(elapsed * 7) * 0.28;
+          m.rightArm.rotation.x = -1.2 - Math.sin(elapsed * 7) * 0.28;
+          m.headGroup.rotation.x = 0.25;
+        } else if (st.actionState === 'watering_plant') {
+          m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 0, 8, dt);
+          m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 0.12, 6, dt);
+          m.leftArm.rotation.x = -1.15;
+          m.rightArm.rotation.x = -1.25 + Math.sin(elapsed * 4) * 0.12;
+          m.headGroup.rotation.x = 0.18;
+        } else if (st.actionState === 'stargazing') {
+          m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 0, 8, dt);
+          m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, -0.08, 6, dt);
+          m.headGroup.rotation.x = THREE.MathUtils.damp(m.headGroup.rotation.x, -0.45, 5, dt);
+          m.headGroup.rotation.z = Math.sin(elapsed * 1.1) * 0.08;
         } else if (st.actionState === 'reaching_sun') {
           const jump = Math.abs(Math.sin(elapsed * 4.5)) * 0.28;
           m.root.position.y = jump;
@@ -1310,9 +1794,10 @@ export default function RoomViewport({
           m.rightArm.rotation.x = -1.1 - Math.sin(elapsed * 9) * 0.35;
           m.headGroup.rotation.x = 0.22;
         } else if (st.actionState === 'happy_jump' || st.actionState === 'eating_good') {
-          const hop = st.actionState === 'happy_jump'
-            ? Math.abs(Math.sin(elapsed * 7.5)) * 0.34
-            : Math.abs(Math.sin(elapsed * 5.5)) * 0.14;
+          const hop =
+            st.actionState === 'happy_jump'
+              ? Math.abs(Math.sin(elapsed * 7.5)) * 0.34
+              : Math.abs(Math.sin(elapsed * 5.5)) * 0.14;
           m.root.position.y = hop;
           m.bodyGroup.rotation.x = 0;
           m.bodyGroup.position.y = 0;
@@ -1344,7 +1829,6 @@ export default function RoomViewport({
           m.leftArm.rotation.x = -0.1;
           m.headGroup.rotation.z = Math.sin(elapsed * 4) * 0.09;
         } else if (isStumbled) {
-          // 2-phase stumble: sit fallen (0..1.7s), then stand up & look around surprised (1.7..3.4s)!
           stumbleClock += dt;
           if (stumbleClock < 1.7) {
             m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 0.02, 10, dt);
@@ -1370,7 +1854,7 @@ export default function RoomViewport({
           m.headGroup.rotation.y = Math.sin(elapsed * 5.2) * 0.45;
           m.headGroup.rotation.z = Math.cos(elapsed * 4.0) * 0.08;
         } else {
-          // Gentle cozy idle breathing / swaying (plus spacebar hop)
+          // Gentle cozy idle breathing (if outdoors in garden at night, looks softly up at stars!)
           const hopY = spaceHopTimer > 0 ? Math.sin((spaceHopTimer / 0.35) * Math.PI) * 0.34 : 0;
           if (spaceHopTimer > 0) spaceHopTimer = Math.max(0, spaceHopTimer - dt);
           m.root.position.y = THREE.MathUtils.damp(m.root.position.y, hopY, 10, dt);
@@ -1384,11 +1868,15 @@ export default function RoomViewport({
           m.leftArm.rotation.z = THREE.MathUtils.damp(m.leftArm.rotation.z, 0, 8, dt);
           m.rightArm.rotation.z = THREE.MathUtils.damp(m.rightArm.rotation.z, 0, 8, dt);
 
-          const lookUp = st.actionState === 'admiring' || st.actionState === 'reading_book' ? -0.22 : 0;
+          const inGardenAtNight = isNight && m.root.position.z > 9.5;
+          const lookUp = inGardenAtNight
+            ? -0.38
+            : st.actionState === 'admiring' || st.actionState === 'reading_book'
+            ? -0.22
+            : 0;
           m.headGroup.rotation.x = THREE.MathUtils.damp(m.headGroup.rotation.x, lookUp, 6, dt);
           m.headGroup.rotation.z = Math.sin(elapsed * 1.3) * 0.04;
 
-          // When hungry, Monita visibly turns toward the fridge!
           if (st.mood === 'hungry') {
             const fridgeYaw = Math.atan2(-13.55 - m.root.position.x, -4.18 - m.root.position.z);
             let relYaw = fridgeYaw - m.root.rotation.y;
@@ -1410,7 +1898,7 @@ export default function RoomViewport({
         }
       }
 
-      // Expressive Facial Expressions (Mouth, Eyebrows & Blinking)
+      // Expressive Facial Expressions
       const isYawn = st.actionState === 'yawning';
       const isBadFood = st.actionState === 'eating_bad';
       const isEating = st.actionState === 'eating_good' || isBadFood;
@@ -1432,9 +1920,14 @@ export default function RoomViewport({
       } else {
         m.mouthHappy.visible = true;
         m.mouthOpen.visible = false;
-        const smileScale = exprTimer > 0 || st.actionState === 'happy_jump' || st.actionState === 'couch_jumping' || st.actionState === 'swinging'
-          ? 1.32
-          : 1.0;
+        const smileScale =
+          exprTimer > 0 ||
+          st.actionState === 'happy_jump' ||
+          st.actionState === 'couch_jumping' ||
+          st.actionState === 'swinging' ||
+          st.actionState === 'chasing_butterflies'
+            ? 1.32
+            : 1.0;
         m.mouthHappy.scale.set(smileScale, smileScale, 1);
       }
 
@@ -1445,14 +1938,14 @@ export default function RoomViewport({
       m.leftBrow.rotation.z = THREE.MathUtils.damp(m.leftBrow.rotation.z, Math.PI / 2 + browTilt, 8, dt);
       m.rightBrow.rotation.z = THREE.MathUtils.damp(m.rightBrow.rotation.z, Math.PI / 2 - browTilt, 8, dt);
 
-      const tailSpeed = st.actionState === 'happy_jump' || st.actionState === 'couch_jumping' || st.actionState === 'swinging'
-        ? 6.5
-        : 2.8;
+      const tailSpeed =
+        st.actionState === 'happy_jump' || st.actionState === 'couch_jumping' || st.actionState === 'swinging'
+          ? 6.5
+          : 2.8;
       m.tailSegments.forEach((seg, idx) => {
         seg.rotation.z = Math.sin(elapsed * tailSpeed - idx * 0.6) * 0.2;
       });
 
-      // Blink, wink & happy giggle eyes
       blinkTimer -= dt;
       if (st.actionState === 'sleeping') {
         m.eyelids.forEach((e) => (e.scale.y = 1));

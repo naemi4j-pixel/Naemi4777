@@ -7,10 +7,10 @@ export interface GridPoint {
 }
 
 const CELL = 0.35;
-const MIN_X = -20.5;
+const MIN_X = -24.5;
 const MAX_X = 4.6;
 const MIN_Z = -7.6;
-const MAX_Z = 9.8;
+const MAX_Z = 24.0;
 
 const COLS = Math.ceil((MAX_X - MIN_X) / CELL);
 const ROWS = Math.ceil((MAX_Z - MIN_Z) / CELL);
@@ -42,6 +42,10 @@ const WALKABLE_ZONES: RectBox[] = [
   { minX: -18.8, maxX: -13.2, minZ: 1.6, maxZ: 2.8 },
   // Wohnzimmer
   { minX: -19.75, maxX: -11.75, minZ: 2.4, maxZ: 9.15 },
+  // Open Garden Doorway (z = 9.48, x in [-19.15, -17.35])
+  { minX: -18.95, maxX: -17.55, minZ: 8.8, maxZ: 10.2 },
+  // Garten (Garden)
+  { minX: -23.0, maxX: -6.8, minZ: 9.85, maxZ: 22.8 },
 ];
 
 // Furniture obstacles (padded by Monita's radius ~0.26m)
@@ -79,6 +83,18 @@ const OBSTACLES: RectBox[] = [
   { minX: -16.05, maxX: -14.65, minZ: 5.45, maxZ: 7.05 }, // Coffee table
   { minX: -16.9, maxX: -12.8, minZ: 8.25, maxZ: 9.25 }, // Shelves along back living wall
   { minX: -12.6, maxX: -11.75, minZ: 3.3, maxZ: 4.35 }, // Living room climbing tree
+
+  // Garden: Treehouse trunk, Shelf, Flower beds, Banana plant, Hammock, Butterfly bush, 4 climbable trees
+  { minX: -21.45, maxX: -19.35, minZ: 16.5, maxZ: 18.5 }, // Treehouse big trunk
+  { minX: -16.9, maxX: -15.3, minZ: 10.65, maxZ: 11.65 }, // Garden shelf
+  { minX: -14.4, maxX: -12.0, minZ: 11.7, maxZ: 13.5 }, // Flower meadow beds
+  { minX: -11.25, maxX: -9.55, minZ: 12.0, maxZ: 13.6 }, // Banana plant bed
+  { minX: -17.0, maxX: -12.4, minZ: 19.0, maxZ: 20.2 }, // Hammock + support trees
+  { minX: -10.4, maxX: -8.6, minZ: 16.75, maxZ: 18.45 }, // Butterfly bush
+  { minX: -8.65, maxX: -7.35, minZ: 10.75, maxZ: 12.05 }, // Small cherry tree
+  { minX: -8.45, maxX: -7.15, minZ: 14.15, maxZ: 15.45 }, // Medium palm tree
+  { minX: -19.25, maxX: -17.95, minZ: 20.75, maxZ: 22.05 }, // Tall birch tree
+  { minX: -10.5, maxX: -9.1, minZ: 20.5, maxZ: 21.9 }, // High canopy oak tree
 ];
 
 function isInRect(x: number, z: number, r: RectBox): boolean {

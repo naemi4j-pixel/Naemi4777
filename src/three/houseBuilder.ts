@@ -686,13 +686,36 @@ export function buildConnectedHouse(
   livingRug.receiveShadow = true;
   scene.add(livingRug);
 
-  // Living Room Left & Back Walls (open archway at z = 2.2 to Kitchen!)
+  // Living Room Left, Right & Back Walls (with wide open Garden Doorway at x in [-19.15, -17.35])
   const livLeftWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 3.8, 7.2)), livingWallMat);
   livLeftWall.position.set(-20.08, 1.9, 5.8);
   livLeftWall.receiveShadow = true;
-  const livBackWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8.66, 3.8, 0.16)), livingWallMat);
-  livBackWall.position.set(-15.75, 1.9, 9.48);
-  livBackWall.receiveShadow = true;
+
+  const livBackWallW = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.95, 3.8, 0.16)), livingWallMat);
+  livBackWallW.position.set(-19.62, 1.9, 9.48);
+  livBackWallW.receiveShadow = true;
+  const livBackWallE = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(5.95, 3.8, 0.16)), livingWallMat);
+  livBackWallE.position.set(-14.39, 1.9, 9.48);
+  livBackWallE.receiveShadow = true;
+  const livGardenLintel = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.82, 1.35, 0.16)), livingWallMat);
+  livGardenLintel.position.set(-18.25, 3.125, 9.48);
+
+  // Garden Doorway Timber Frame & Swung-Open Wooden Door
+  const gDoorTop = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.94, 0.12, 0.24)), trimMat);
+  gDoorTop.position.set(-18.25, 2.48, 9.48);
+  const gDoorPostL = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.1, 2.48, 0.24)), trimMat);
+  gDoorPostL.position.set(-19.16, 1.24, 9.48);
+  const gDoorPostR = gDoorPostL.clone();
+  gDoorPostR.position.x = -17.34;
+  const openGardenDoor = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(1.05, 2.38, 0.08)), oakWoodMat);
+  openGardenDoor.position.set(-19.22, 1.19, 10.02);
+  openGardenDoor.rotation.y = Math.PI * 0.42;
+  openGardenDoor.castShadow = true;
+  const gDoorKnob = new THREE.Mesh(trackGeo(new THREE.SphereGeometry(0.045, 8, 8)), brassMat);
+  gDoorKnob.position.set(-19.34, 1.12, 10.45);
+  tagInteractive(openGardenDoor, 'garden_door');
+  addHitbox('garden_door', [1.8, 2.4, 0.9], [-18.25, 1.2, 9.6]);
+
   const livRightWall = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.16, 3.8, 7.2)), livingWallMat);
   livRightWall.position.set(-11.42, 1.9, 5.8);
   livRightWall.receiveShadow = true;
@@ -700,7 +723,19 @@ export function buildConnectedHouse(
   // Open Archway Overhead Beam between Kitchen & Living Room
   const archBeam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8.5, 0.45, 0.24)), trimMat);
   archBeam.position.set(-15.75, 3.55, 2.2);
-  scene.add(livLeftWall, livBackWall, livRightWall, archBeam);
+  scene.add(
+    livLeftWall,
+    livBackWallW,
+    livBackWallE,
+    livGardenLintel,
+    gDoorTop,
+    gDoorPostL,
+    gDoorPostR,
+    openGardenDoor,
+    gDoorKnob,
+    livRightWall,
+    archBeam,
+  );
 
   // Big Plush Living Room Couch (facing +X)
   const couchGroup = new THREE.Group();

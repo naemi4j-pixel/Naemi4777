@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowDown,
   Bath,
   BedDouble,
   BookOpen,
@@ -7,6 +8,8 @@ import {
   ChefHat,
   ChevronDown,
   ChevronUp,
+  Droplets,
+  Eye,
   Flower2,
   Home,
   Lamp,
@@ -29,7 +32,7 @@ import DiaryModal, { DEFAULT_DIARY_ENTRY } from './components/DiaryModal';
 import FireworksOverlay from './components/FireworksOverlay';
 import { BookId, BookReaderModal, FridgeModal } from './components/HouseModals';
 import LaptopModal from './components/LaptopModal';
-import RoomViewport, { CameraPreset } from './components/RoomViewport';
+import RoomViewport, { CameraPreset, ClimbableId } from './components/RoomViewport';
 import { KoalaStoryModal, PosterModal, RoomStatusBanner } from './components/StoryOverlay';
 import {
   DiaryEntry,
@@ -94,11 +97,11 @@ export default function App() {
   const [toyInShelf, setToyInShelf] = useState(false);
   const [tableIsSet, setTableIsSet] = useState(false);
   const [inBox, setInBox] = useState(false);
+  const [bananaPlantGrown, setBananaPlantGrown] = useState(false);
+  const [onTreehouse, setOnTreehouse] = useState(false);
 
   const [activeChairId, setActiveChairId] = useState<'chair_1' | 'chair_2' | 'chair_3' | 'chair_4' | null>(null);
-  const [activeClimbId, setActiveClimbId] = useState<'climb_bedroom' | 'climb_hallway' | 'climb_livingroom' | null>(
-    null,
-  );
+  const [activeClimbId, setActiveClimbId] = useState<ClimbableId | null>(null);
   const [activeSwingId, setActiveSwingId] = useState<'living_vine' | 'living_rope' | null>(null);
   const [actionState, setActionState] = useState<MonitaAction>('idle');
   const [mood, setMood] = useState<MonitaMood>('happy');
@@ -152,6 +155,21 @@ export default function App() {
     setActionState('walking');
   }, [markInteraction]);
 
+  const handleStartTreehouseRoam = useCallback(() => {
+    markInteraction();
+    setStatusBanner(null);
+    setActionState('treehouse_roam');
+  }, [markInteraction]);
+
+  const handleTreehouseDescend = useCallback(() => {
+    markInteraction();
+    soundEngine.playClick();
+    soundEngine.playMonkeySound('uhuh');
+    setStatusBanner(null);
+    setActionState('descending_treehouse');
+    showToast('Monita klettert vorsichtig vom Baumhaus wieder hinunter!', 3000);
+  }, [markInteraction, showToast]);
+
   const prepareForWalk = useCallback(
     (id: InteractiveId) => {
       markInteraction();
@@ -199,7 +217,7 @@ export default function App() {
   }, [mood, timeOfDay]);
 
   const handleActionFinished = useCallback(
-    (finished: 'climbing' | 'swinging' | 'walking') => {
+    (finished: 'climbing' | 'swinging' | 'walking' | 'descend_treehouse') => {
       if (finished === 'climbing') {
         setActiveClimbId(null);
         setActionState('idle');
@@ -208,6 +226,10 @@ export default function App() {
         setActiveSwingId(null);
         setActionState('idle');
         showToast('Huiii! Das Schwingen hat riesigen Spaß gemacht!', 2800);
+      } else if (finished === 'descend_treehouse') {
+        setOnTreehouse(false);
+        setActionState('idle');
+        showToast('Sicher unten! Monita ist wieder auf der Gartenwiese.', 2800);
       } else if (finished === 'walking') {
         setActionState((curr) => (curr === 'walking' ? 'idle' : curr));
       }
@@ -464,6 +486,103 @@ export default function App() {
           setActiveBook(id);
           soundEngine.playSparkle();
           break;
+        case 'garden_door':
+          setActionState('idle');
+          soundEngine.playMonkeySound('lala');
+          setCameraPreset('garden');
+          setCameraPresetSeq((s) => s + 1);
+          showToast('Hinaus durch die offene Tür in Monitas blühenden Garten!');
+          break;
+        case 'treehouse_climb':
+          setActionState('treehouse_lookout');
+          soundEngine.playMonkeySound('uhuh');
+          showToast(
+            'Ganz hoch hinauf ins Baumhaus! Monita schaut stolz von der freien Plattform in die Ferne.',
+            3800,
+          );
+          break;
+        case 'treehouse_telescope':
+          setActionState('telescope_watching');
+          setTimeOfDay((prev) => (prev === 'evening' ? prev : 'evening'));
+          soundEngine.playSparkle();
+          showToast(
+            'Durch das Fernrohr sieht Monita abends zu, wie die „runde Banane am Himmel“ langsam untergeht!',
+            4400,
+          );
+          break;
+        case 'garden_flowers':
+          setActionState('picking_flowers');
+          soundEngine.playSparkle();
+          showToast(
+            'Monita pflückt frische bunte Blumen und steckt sie sich direkt ins Fell auf den Kopf!',
+            3800,
+          );
+          window.setTimeout(() => {
+            setFlowerCrownOn(true);
+            setActionState((curr) => (curr === 'picking_flowers' ? 'idle' : curr));
+          }, 2500);
+          break;
+        case 'banana_plant':
+          setActionState('watering_plant');
+          soundEngine.playPop();
+          showToast(
+            'Mit der Gießkanne wässert Monita ihre Bananenstaude — schau, wie neue goldene Bananen wachsen!',
+            4000,
+          );
+          window.setTimeout(() => {
+            setBananaPlantGrown(true);
+            soundEngine.playSparkle();
+            setActionState((curr) => (curr === 'watering_plant' ? 'idle' : curr));
+          }, 2800);
+          break;
+        case 'garden_hammock':
+          setActionState('hammock_swing');
+          soundEngine.playMonkeySound('lala');
+          showToast(
+            'Wie gemütlich! Monita schaukelt sanft in der gewebten Bananenblatt-Hängematte.',
+            3800,
+          );
+          break;
+        case 'garden_shelf':
+          setActionState('admiring');
+          soundEngine.playSparkle();
+          showToast('Im Garten-Regal stehen kleine geschnitzte Bananen und süße Koalas!', 3600);
+          break;
+        case 'butterfly_bush':
+          setActionState('chasing_butterflies');
+          soundEngine.playMonkeySound('giggle');
+          showToast(
+            'Hüpf, hüpf! Monita folgt den bunten Schmetterlingen — gleich landet einer sanft auf ihrer Nasenspitze!',
+            5200,
+          );
+          window.setTimeout(() => {
+            setActionState((curr) => (curr === 'chasing_butterflies' ? 'idle' : curr));
+          }, 5800);
+          break;
+        case 'garden_tree_small':
+          setActiveClimbId(id);
+          setActionState('climbing');
+          soundEngine.playMonkeySound('giggle');
+          showToast('Auf das kleine Kirschbäumchen klettert Monita flink hinauf und wieder hinab!', 3200);
+          break;
+        case 'garden_tree_medium':
+          setActiveClimbId(id);
+          setActionState('climbing');
+          soundEngine.playMonkeySound('uhuh');
+          showToast('Mittelhoch! Monita klettert an der schlanken Garten-Palme hinauf und sicher wieder hinab!', 3400);
+          break;
+        case 'garden_tree_tall':
+          setActiveClimbId(id);
+          setActionState('climbing');
+          soundEngine.playMonkeySound('uhuh');
+          showToast('Hoch hinaus! Monita klettert hoch in die weiße Birke und sicher wieder hinunter!', 3600);
+          break;
+        case 'garden_tree_high':
+          setActiveClimbId(id);
+          setActionState('climbing');
+          soundEngine.playMonkeySound('uhuh');
+          showToast('Ganz weit oben! Monita klettert bis in die Krone der großen Eiche und wieder herunter!', 3800);
+          break;
       }
     },
     [markInteraction, showToast, toyInShelf],
@@ -617,6 +736,7 @@ export default function App() {
         toyInShelf={toyInShelf}
         tableIsSet={tableIsSet}
         inBox={inBox}
+        bananaPlantGrown={bananaPlantGrown}
         activeChairId={activeChairId}
         activeClimbId={activeClimbId}
         activeSwingId={activeSwingId}
@@ -629,8 +749,10 @@ export default function App() {
         cameraPresetSeq={cameraPresetSeq}
         onStartWalk={prepareForWalk}
         onStartFloorWalk={clearPosesForWalk}
+        onStartTreehouseRoam={handleStartTreehouseRoam}
         onArriveAtObject={handleArriveAtObject}
         onActionFinished={handleActionFinished}
+        onTreehouseChange={setOnTreehouse}
         onMonitaClick={handleMonitaClick}
         onHoverChange={setHoveredId}
       />
@@ -647,7 +769,7 @@ export default function App() {
             </span>
           </div>
           <p className="mt-1 text-xs text-stone-600">
-            Steuern: Boden/Objekte antippen oder WASD / Pfeile · Leertaste = Hüpfen
+            Steuern: Boden/Objekte antippen oder WASD / Pfeile · Leertaste = Hüpfen · Ziehen = Umschauen & Himmel
           </p>
         </div>
 
@@ -762,6 +884,17 @@ export default function App() {
 
       {/* Collapsible Bottom Control Dock */}
       <div className="fixed bottom-3 left-1/2 z-10 -translate-x-1/2 flex flex-col items-center max-w-[96vw]">
+        {onTreehouse && actionState !== 'descending_treehouse' && (
+          <button
+            type="button"
+            onClick={handleTreehouseDescend}
+            className="mb-2 inline-flex items-center gap-2 rounded-xl border-2 border-emerald-500 bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-lg hover:bg-emerald-700 transition-colors cursor-pointer"
+          >
+            <ArrowDown className="h-4 w-4" />
+            Runter gehen
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => setDockCollapsed((v) => !v)}
@@ -791,7 +924,8 @@ export default function App() {
                   { id: 'bathroom', label: 'Bad', icon: Bath },
                   { id: 'kitchen', label: 'Küche', icon: ChefHat },
                   { id: 'livingroom', label: 'Wohnzimmer', icon: Sofa },
-                  { id: 'house', label: 'Ganzes Haus', icon: Home },
+                  { id: 'garden', label: 'Garten', icon: Trees },
+                  { id: 'house', label: 'Haus & Garten', icon: Home },
                 ] as const
               ).map(({ id, label, icon: Icon }) => (
                 <button
@@ -899,6 +1033,61 @@ export default function App() {
               >
                 <Flower2 className="h-3.5 w-3.5" />
                 Blumen
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (cameraPreset !== 'garden' && cameraPreset !== 'house') selectCamera('garden');
+                  sendMonitaTo('treehouse_climb');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
+              >
+                <Trees className="h-3.5 w-3.5" />
+                Baumhaus
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (cameraPreset !== 'garden' && cameraPreset !== 'house') selectCamera('garden');
+                  sendMonitaTo('treehouse_telescope');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                Fernrohr
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (cameraPreset !== 'garden' && cameraPreset !== 'house') selectCamera('garden');
+                  sendMonitaTo('banana_plant');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
+              >
+                <Droplets className="h-3.5 w-3.5" />
+                Gießen
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (cameraPreset !== 'garden' && cameraPreset !== 'house') selectCamera('garden');
+                  sendMonitaTo('garden_hammock');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
+              >
+                <Tent className="h-3.5 w-3.5" />
+                Hängematte
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (cameraPreset !== 'garden' && cameraPreset !== 'house') selectCamera('garden');
+                  sendMonitaTo('butterfly_bush');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-emerald-400 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-950 hover:bg-emerald-100 whitespace-nowrap cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Schmetterlinge
               </button>
             </div>
           </div>

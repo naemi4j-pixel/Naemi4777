@@ -1,4 +1,4 @@
-export type RoomId = 'bedroom' | 'hallway' | 'bathroom' | 'kitchen' | 'livingroom';
+export type RoomId = 'bedroom' | 'hallway' | 'bathroom' | 'kitchen' | 'livingroom' | 'garden';
 
 export type TimeOfDay = 'morning' | 'day' | 'evening' | 'night';
 
@@ -50,6 +50,19 @@ export type InteractiveId =
   | 'climb_livingroom'
   | 'living_vine'
   | 'living_rope'
+  // Garden
+  | 'garden_door'
+  | 'treehouse_climb'
+  | 'treehouse_telescope'
+  | 'garden_flowers'
+  | 'banana_plant'
+  | 'garden_hammock'
+  | 'garden_shelf'
+  | 'butterfly_bush'
+  | 'garden_tree_small'
+  | 'garden_tree_medium'
+  | 'garden_tree_tall'
+  | 'garden_tree_high'
   // Monita direct click
   | 'monita';
 
@@ -74,6 +87,15 @@ export type MonitaAction =
   | 'reading_book'
   | 'climbing'
   | 'swinging'
+  | 'treehouse_lookout'
+  | 'telescope_watching'
+  | 'treehouse_roam'
+  | 'descending_treehouse'
+  | 'picking_flowers'
+  | 'watering_plant'
+  | 'hammock_swing'
+  | 'chasing_butterflies'
+  | 'stargazing'
   | 'eating_good'
   | 'eating_bad'
   | 'yawning'
@@ -150,5 +172,17 @@ export const INTERACTION_META: Record<InteractiveId, RoomInteractionMeta> = {
   climb_livingroom: { id: 'climb_livingroom', label: 'Kletterbaum (Wohnzimmer)', hint: 'Hoch hinauf auf das Kletterregal klettern' },
   living_vine: { id: 'living_vine', label: 'Dschungel-Liane', hint: 'Monita schwingt fröhlich an der Liane!' },
   living_rope: { id: 'living_rope', label: 'Schwing-Seil (Wohnzimmer)', hint: 'Anlauf nehmen und am Seil schwingen!' },
+  garden_door: { id: 'garden_door', label: 'Offene Gartentür', hint: 'Hinaus in Monitas bunten Garten spazieren' },
+  treehouse_climb: { id: 'treehouse_climb', label: 'Großer Baum & Baumhaus', hint: 'Hinaufklettern auf die Baumhaus-Plattform und in die Ferne schauen' },
+  treehouse_telescope: { id: 'treehouse_telescope', label: 'Baumhaus-Fernrohr', hint: 'Durchschauen und die „runde Banane am Himmel“ beobachten' },
+  garden_flowers: { id: 'garden_flowers', label: 'Blumenwiese', hint: 'Frische Blumen pflücken und direkt auf den Kopf stecken' },
+  banana_plant: { id: 'banana_plant', label: 'Bananenstaude & Gießkanne', hint: 'Gießen, damit neue goldene Bananen wachsen!' },
+  garden_hammock: { id: 'garden_hammock', label: 'Bananenblatt-Hängematte', hint: 'Gemütlich hineinlegen und sanft schaukeln' },
+  garden_shelf: { id: 'garden_shelf', label: 'Garten-Regal', hint: 'Geschnitzte kleine Bananen & süße Koalas bewundern' },
+  butterfly_bush: { id: 'butterfly_bush', label: 'Schmetterlings-Busch', hint: 'Schmetterlingen hinterherhüpfen — einer landet auf der Nase!' },
+  garden_tree_small: { id: 'garden_tree_small', label: 'Kleiner Kirschbaum', hint: 'Flink ein kleines Stück hinaufklettern' },
+  garden_tree_medium: { id: 'garden_tree_medium', label: 'Mittelhohe Palme', hint: 'Bis unter die Palmwedel klettern' },
+  garden_tree_tall: { id: 'garden_tree_tall', label: 'Hohe Birke', hint: 'Hoch hinauf zwischen die hellen Zweige klettern' },
+  garden_tree_high: { id: 'garden_tree_high', label: 'Riesen-Gartenbaum', hint: 'Ganz hoch bis fast in die Baumkrone klettern!' },
   monita: { id: 'monita', label: 'Monita', hint: 'Anklicken für süße Reaktionen & Gesichtsausdrücke' },
 };
