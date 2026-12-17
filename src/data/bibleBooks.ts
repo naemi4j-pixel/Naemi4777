@@ -1,0 +1,91 @@
+export interface BibleBook {
+  id: string;
+  name: string;
+  slug: string;
+  testament: 'AT' | 'NT';
+  chapters: number;
+}
+
+// Complete 73-book canon of the German Einheitsübersetzung (EU)
+export const EINHEITSUEBERSETZUNG_BOOKS: BibleBook[] = [
+  // Altes Testament (46 Bücher)
+  { id: 'gen', name: '1. Mose (Genesis)', slug: '1.Mose', testament: 'AT', chapters: 50 },
+  { id: 'exo', name: '2. Mose (Exodus)', slug: '2.Mose', testament: 'AT', chapters: 40 },
+  { id: 'lev', name: '3. Mose (Levitikus)', slug: '3.Mose', testament: 'AT', chapters: 27 },
+  { id: 'num', name: '4. Mose (Numeri)', slug: '4.Mose', testament: 'AT', chapters: 36 },
+  { id: 'deu', name: '5. Mose (Deuteronomium)', slug: '5.Mose', testament: 'AT', chapters: 34 },
+  { id: 'jos', name: 'Josua', slug: 'Josua', testament: 'AT', chapters: 24 },
+  { id: 'jdg', name: 'Richter', slug: 'Richter', testament: 'AT', chapters: 21 },
+  { id: 'rut', name: 'Rut', slug: 'Rut', testament: 'AT', chapters: 4 },
+  { id: '1sa', name: '1. Samuel', slug: '1.Samuel', testament: 'AT', chapters: 31 },
+  { id: '2sa', name: '2. Samuel', slug: '2.Samuel', testament: 'AT', chapters: 24 },
+  { id: '1ki', name: '1. Könige', slug: '1.Könige', testament: 'AT', chapters: 22 },
+  { id: '2ki', name: '2. Könige', slug: '2.Könige', testament: 'AT', chapters: 25 },
+  { id: '1ch', name: '1. Chronik', slug: '1.Chronik', testament: 'AT', chapters: 29 },
+  { id: '2ch', name: '2. Chronik', slug: '2.Chronik', testament: 'AT', chapters: 36 },
+  { id: 'ezr', name: 'Esra', slug: 'Esra', testament: 'AT', chapters: 10 },
+  { id: 'neh', name: 'Nehemia', slug: 'Nehemia', testament: 'AT', chapters: 13 },
+  { id: 'tob', name: 'Tobit', slug: 'Tobit', testament: 'AT', chapters: 14 },
+  { id: 'jdt', name: 'Judit', slug: 'Judit', testament: 'AT', chapters: 16 },
+  { id: 'est', name: 'Ester', slug: 'Ester', testament: 'AT', chapters: 10 },
+  { id: '1ma', name: '1. Makkabäer', slug: '1.Makkabäer', testament: 'AT', chapters: 16 },
+  { id: '2ma', name: '2. Makkabäer', slug: '2.Makkabäer', testament: 'AT', chapters: 15 },
+  { id: 'job', name: 'Ijob (Hiob)', slug: 'Hiob', testament: 'AT', chapters: 42 },
+  { id: 'psa', name: 'Psalmen', slug: 'Psalm', testament: 'AT', chapters: 150 },
+  { id: 'pro', name: 'Sprüche (Sprichwörter)', slug: 'Sprüche', testament: 'AT', chapters: 31 },
+  { id: 'ecc', name: 'Kohelet (Prediger)', slug: 'Prediger', testament: 'AT', chapters: 12 },
+  { id: 'sng', name: 'Hoheslied', slug: 'Hoheslied', testament: 'AT', chapters: 8 },
+  { id: 'wis', name: 'Weisheit', slug: 'Weisheit', testament: 'AT', chapters: 19 },
+  { id: 'sir', name: 'Jesus Sirach', slug: 'Sirach', testament: 'AT', chapters: 51 },
+  { id: 'isa', name: 'Jesaja', slug: 'Jesaja', testament: 'AT', chapters: 66 },
+  { id: 'jer', name: 'Jeremia', slug: 'Jeremia', testament: 'AT', chapters: 52 },
+  { id: 'lam', name: 'Klagelieder', slug: 'Klagelieder', testament: 'AT', chapters: 5 },
+  { id: 'bar', name: 'Baruch', slug: 'Baruch', testament: 'AT', chapters: 6 },
+  { id: 'ezk', name: 'Ezechiel (Hesekiel)', slug: 'Hesekiel', testament: 'AT', chapters: 48 },
+  { id: 'dan', name: 'Daniel', slug: 'Daniel', testament: 'AT', chapters: 14 },
+  { id: 'hos', name: 'Hosea', slug: 'Hosea', testament: 'AT', chapters: 14 },
+  { id: 'jol', name: 'Joel', slug: 'Joel', testament: 'AT', chapters: 4 },
+  { id: 'amo', name: 'Amos', slug: 'Amos', testament: 'AT', chapters: 9 },
+  { id: 'oba', name: 'Obadja', slug: 'Obadja', testament: 'AT', chapters: 1 },
+  { id: 'jon', name: 'Jona', slug: 'Jona', testament: 'AT', chapters: 4 },
+  { id: 'mic', name: 'Micha', slug: 'Micha', testament: 'AT', chapters: 7 },
+  { id: 'nah', name: 'Nahum', slug: 'Nahum', testament: 'AT', chapters: 3 },
+  { id: 'hab', name: 'Habakuk', slug: 'Habakuk', testament: 'AT', chapters: 3 },
+  { id: 'zep', name: 'Zefanja', slug: 'Zefanja', testament: 'AT', chapters: 3 },
+  { id: 'hag', name: 'Haggai', slug: 'Haggai', testament: 'AT', chapters: 2 },
+  { id: 'zec', name: 'Sacharja', slug: 'Sacharja', testament: 'AT', chapters: 14 },
+  { id: 'mal', name: 'Maleachi', slug: 'Maleachi', testament: 'AT', chapters: 3 },
+
+  // Neues Testament (27 Bücher)
+  { id: 'mat', name: 'Matthäus', slug: 'Matthäus', testament: 'NT', chapters: 28 },
+  { id: 'mrk', name: 'Markus', slug: 'Markus', testament: 'NT', chapters: 16 },
+  { id: 'luk', name: 'Lukas', slug: 'Lukas', testament: 'NT', chapters: 24 },
+  { id: 'jhn', name: 'Johannes', slug: 'Johannes', testament: 'NT', chapters: 21 },
+  { id: 'act', name: 'Apostelgeschichte', slug: 'Apostelgeschichte', testament: 'NT', chapters: 28 },
+  { id: 'rom', name: 'Römer', slug: 'Römer', testament: 'NT', chapters: 16 },
+  { id: '1co', name: '1. Korinther', slug: '1.Korinther', testament: 'NT', chapters: 16 },
+  { id: '2co', name: '2. Korinther', slug: '2.Korinther', testament: 'NT', chapters: 13 },
+  { id: 'gal', name: 'Galater', slug: 'Galater', testament: 'NT', chapters: 6 },
+  { id: 'eph', name: 'Epheser', slug: 'Epheser', testament: 'NT', chapters: 6 },
+  { id: 'php', name: 'Philipper', slug: 'Philipper', testament: 'NT', chapters: 4 },
+  { id: 'col', name: 'Kolosser', slug: 'Kolosser', testament: 'NT', chapters: 4 },
+  { id: '1th', name: '1. Thessalonicher', slug: '1.Thessalonicher', testament: 'NT', chapters: 5 },
+  { id: '2th', name: '2. Thessalonicher', slug: '2.Thessalonicher', testament: 'NT', chapters: 3 },
+  { id: '1ti', name: '1. Timotheus', slug: '1.Timotheus', testament: 'NT', chapters: 6 },
+  { id: '2ti', name: '2. Timotheus', slug: '2.Timotheus', testament: 'NT', chapters: 4 },
+  { id: 'tit', name: 'Titus', slug: 'Titus', testament: 'NT', chapters: 3 },
+  { id: 'phm', name: 'Philemon', slug: 'Philemon', testament: 'NT', chapters: 1 },
+  { id: 'heb', name: 'Hebräer', slug: 'Hebräer', testament: 'NT', chapters: 13 },
+  { id: 'jas', name: 'Jakobus', slug: 'Jakobus', testament: 'NT', chapters: 5 },
+  { id: '1pe', name: '1. Petrus', slug: '1.Petrus', testament: 'NT', chapters: 5 },
+  { id: '2pe', name: '2. Petrus', slug: '2.Petrus', testament: 'NT', chapters: 3 },
+  { id: '1jn', name: '1. Johannes', slug: '1.Johannes', testament: 'NT', chapters: 5 },
+  { id: '2jn', name: '2. Johannes', slug: '2.Johannes', testament: 'NT', chapters: 1 },
+  { id: '3jn', name: '3. Johannes', slug: '3.Johannes', testament: 'NT', chapters: 1 },
+  { id: 'jud', name: 'Judas', slug: 'Judas', testament: 'NT', chapters: 1 },
+  { id: 'rev', name: 'Offenbarung', slug: 'Offenbarung', testament: 'NT', chapters: 22 },
+];
+
+export const BIBLE_BOOK_MAP: Record<string, BibleBook> = Object.fromEntries(
+  EINHEITSUEBERSETZUNG_BOOKS.map((b) => [b.id, b]),
+);

@@ -16,6 +16,7 @@ export type InteractiveId =
   | 'flowers'
   | 'bedroom_switch'
   | 'climb_bedroom'
+  | 'prayer_spot'
   // Hallway
   | 'cardboard_box'
   | 'climb_hallway'
@@ -50,6 +51,7 @@ export type InteractiveId =
   | 'climb_livingroom'
   | 'living_vine'
   | 'living_rope'
+  | 'bible'
   // Garden
   | 'garden_door'
   | 'treehouse_climb'
@@ -101,7 +103,8 @@ export type MonitaAction =
   | 'yawning'
   | 'waving'
   | 'stumbled'
-  | 'happy_jump';
+  | 'happy_jump'
+  | 'praying';
 
 export type MonitaMood = 'happy' | 'tired' | 'hungry' | 'bored' | 'curious';
 
@@ -111,6 +114,8 @@ export type LaptopApp =
   | 'distraction'
   | 'monkey_lang'
   | 'banana_count'
+  | 'website'
+  | 'playlist'
   | 'lock';
 
 export type HomeworkCategory = 'cooking' | 'math' | 'humans';
@@ -142,6 +147,7 @@ export const INTERACTION_META: Record<InteractiveId, RoomInteractionMeta> = {
   flowers: { id: 'flowers', label: 'Blumenkranz', hint: 'Blumen auf den Kopf stecken' },
   bedroom_switch: { id: 'bedroom_switch', label: 'Lichtschalter (Schlafzimmer)', hint: 'Schlafzimmer-Licht manuell an/aus schalten' },
   climb_bedroom: { id: 'climb_bedroom', label: 'Kletterseil (Schlafzimmer)', hint: 'Monita klettert fröhlich daran hoch' },
+  prayer_spot: { id: 'prayer_spot', label: 'Gebetsplatz vor dem Bett', hint: 'Monita kniet sich vor ihr Bett und betet still' },
   cardboard_box: { id: 'cardboard_box', label: 'Geheimnisvoller Karton', hint: 'Hineinhüpfen und verstecken (oder herausholen)' },
   climb_hallway: { id: 'climb_hallway', label: 'Kletterast im Flur', hint: 'Affenmäßig am Flur-Ast hochklettern' },
   hallway_decor: { id: 'hallway_decor', label: 'Flur-Galerie', hint: 'Süße Monita-Bilder im Flur anschauen' },
@@ -172,6 +178,7 @@ export const INTERACTION_META: Record<InteractiveId, RoomInteractionMeta> = {
   climb_livingroom: { id: 'climb_livingroom', label: 'Kletterbaum (Wohnzimmer)', hint: 'Hoch hinauf auf das Kletterregal klettern' },
   living_vine: { id: 'living_vine', label: 'Dschungel-Liane', hint: 'Monita schwingt fröhlich an der Liane!' },
   living_rope: { id: 'living_rope', label: 'Schwing-Seil (Wohnzimmer)', hint: 'Anlauf nehmen und am Seil schwingen!' },
+  bible: { id: 'bible', label: 'Die Bibel (Einheitsübersetzung)', hint: 'Auf dem Couchtisch öffnen — Buch, Kapitel & Vers auswählen und lesen' },
   garden_door: { id: 'garden_door', label: 'Offene Gartentür', hint: 'Hinaus in Monitas bunten Garten spazieren' },
   treehouse_climb: { id: 'treehouse_climb', label: 'Großer Baum & Baumhaus', hint: 'Hinaufklettern auf die Baumhaus-Plattform und in die Ferne schauen' },
   treehouse_telescope: { id: 'treehouse_telescope', label: 'Baumhaus-Fernrohr', hint: 'Durchschauen und die „runde Banane am Himmel“ beobachten' },

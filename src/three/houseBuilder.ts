@@ -782,6 +782,46 @@ export function buildConnectedHouse(
     coffeeTable.add(leg);
   });
 
+  // Real Bible (Einheitsübersetzung) resting prominently on the Wooden Coffee Table
+  const bibleGroup = new THREE.Group();
+  bibleGroup.position.set(-15.35, 0.456, 6.25);
+  bibleGroup.rotation.y = 0.22;
+  scene.add(bibleGroup);
+
+  const bibleLeatherMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x5c1a24, roughness: 0.58 }));
+  const biblePagesMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf7ecd5, roughness: 0.78 }));
+  const bibleGoldMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xe6b84c, roughness: 0.26, metalness: 0.72 }));
+  const bibleRibbonMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.65 }));
+
+  const bBottomCover = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.32, 0.012, 0.44)), bibleLeatherMat);
+  bBottomCover.position.y = 0.006;
+  bBottomCover.castShadow = true;
+  const bPages = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.295, 0.056, 0.41)), biblePagesMat);
+  bPages.position.set(0.008, 0.04, 0);
+  const bTopCover = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.32, 0.012, 0.44)), bibleLeatherMat);
+  bTopCover.position.y = 0.074;
+  bTopCover.castShadow = true;
+  const bSpine = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.022, 0.08, 0.44)), bibleLeatherMat);
+  bSpine.position.set(-0.155, 0.04, 0);
+  // Embossed golden cross on the Bible front cover
+  const crossV = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.018, 0.006, 0.145)), bibleGoldMat);
+  crossV.position.set(0.015, 0.082, -0.01);
+  const crossH = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.095, 0.006, 0.018)), bibleGoldMat);
+  crossH.position.set(0.015, 0.082, -0.045);
+  // Decorative golden border trim & spine bands
+  const spineBand1 = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.026, 0.082, 0.014)), bibleGoldMat);
+  spineBand1.position.set(-0.155, 0.04, -0.14);
+  const spineBand2 = spineBand1.clone();
+  spineBand2.position.z = 0.14;
+  // Silk bookmark ribbon sticking out the bottom page edge
+  const ribbon = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(0.022, 0.005, 0.14)), bibleRibbonMat);
+  ribbon.position.set(0.02, 0.024, 0.25);
+  ribbon.rotation.y = 0.14;
+
+  bibleGroup.add(bBottomCover, bPages, bTopCover, bSpine, crossV, crossH, spineBand1, spineBand2, ribbon);
+  tagInteractive(bibleGroup, 'bible');
+  addHitbox('bible', [0.68, 0.34, 0.78], [-15.35, 0.56, 6.25]);
+
   // Living Room Book & Toy Shelves (along z = 8.75)
   const livShelf = new THREE.Group();
   livShelf.position.set(-14.85, 0, 8.75);

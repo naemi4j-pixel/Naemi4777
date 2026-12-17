@@ -67,6 +67,7 @@ const TARGET_SPOTS: Record<
   bananas: { pos: [-2.75, 0, 2.1], lookAt: [-3.55, 1.0, 2.15] },
   flowers: { pos: [2.55, 0, 1.05], lookAt: [3.25, 0.65, 1.05] },
   bedroom_switch: { pos: [-3.48, 0, -1.22], lookAt: [-3.97, 1.28, -1.22] },
+  prayer_spot: { pos: [-2.25, 0, -0.35], lookAt: [-2.25, 0.55, -1.9] },
   climb_bedroom: { pos: [3.16, 0, 2.65], lookAt: [3.5, 1.4, 2.65] },
   // Hallway
   cardboard_box: { pos: [-8.5, 0, 0.52], lookAt: [-8.5, 0.35, 1.28] },
@@ -102,6 +103,7 @@ const TARGET_SPOTS: Record<
   climb_livingroom: { pos: [-12.82, 0, 3.85], lookAt: [-12.15, 1.2, 3.85] },
   living_vine: { pos: [-12.25, 0, 6.35], lookAt: [-12.25, 1.8, 6.95] },
   living_rope: { pos: [-17.35, 0, 4.3], lookAt: [-17.35, 1.8, 3.65] },
+  bible: { pos: [-16.25, 0, 6.25], lookAt: [-15.35, 0.55, 6.25] },
   // Garden
   garden_door: { pos: [-18.15, 0, 10.65], lookAt: [-15.5, 0.8, 13.5] },
   treehouse_climb: { pos: [-19.05, 0, 17.5], lookAt: [-20.4, 2.5, 17.5] },
@@ -544,7 +546,7 @@ export default function RoomViewport({
     let spaceHopTimer = 0;
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         keysHeld.add(e.code);
       } else if (e.code === 'Space') {
@@ -1476,6 +1478,33 @@ export default function RoomViewport({
           m.rightArm.rotation.x = THREE.MathUtils.damp(m.rightArm.rotation.x, -0.4, 6, dt);
           m.leftLeg.rotation.x = THREE.MathUtils.damp(m.leftLeg.rotation.x, 0, 6, dt);
           m.rightLeg.rotation.x = THREE.MathUtils.damp(m.rightLeg.rotation.x, 0, 6, dt);
+        } else if (st.actionState === 'praying') {
+          m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -2.25, 7, dt);
+          m.root.position.z = THREE.MathUtils.damp(m.root.position.z, -0.44, 7, dt);
+          m.root.position.y = THREE.MathUtils.damp(m.root.position.y, 0.04, 7, dt);
+          m.root.rotation.y = dampAngle(m.root.rotation.y, Math.PI, 7, dt);
+          m.bodyGroup.rotation.x = THREE.MathUtils.damp(m.bodyGroup.rotation.x, 0.16, 6, dt);
+          m.bodyGroup.rotation.z = THREE.MathUtils.damp(m.bodyGroup.rotation.z, 0, 6, dt);
+          m.bodyGroup.position.y = THREE.MathUtils.damp(
+            m.bodyGroup.position.y,
+            -0.22 + Math.sin(elapsed * 1.6) * 0.008,
+            6,
+            dt,
+          );
+          m.leftLeg.rotation.x = THREE.MathUtils.damp(m.leftLeg.rotation.x, 1.25, 7, dt);
+          m.rightLeg.rotation.x = THREE.MathUtils.damp(m.rightLeg.rotation.x, 1.25, 7, dt);
+          m.leftArm.rotation.x = THREE.MathUtils.damp(m.leftArm.rotation.x, -1.18, 7, dt);
+          m.rightArm.rotation.x = THREE.MathUtils.damp(m.rightArm.rotation.x, -1.18, 7, dt);
+          m.leftArm.rotation.z = THREE.MathUtils.damp(m.leftArm.rotation.z, -0.36, 7, dt);
+          m.rightArm.rotation.z = THREE.MathUtils.damp(m.rightArm.rotation.z, 0.36, 7, dt);
+          m.headGroup.rotation.x = THREE.MathUtils.damp(
+            m.headGroup.rotation.x,
+            0.34 + Math.sin(elapsed * 1.4) * 0.02,
+            6,
+            dt,
+          );
+          m.headGroup.rotation.y = THREE.MathUtils.damp(m.headGroup.rotation.y, 0, 6, dt);
+          m.headGroup.rotation.z = Math.sin(elapsed * 1.1) * 0.025;
         } else if (st.actionState === 'pillow_cave') {
           m.root.position.x = THREE.MathUtils.damp(m.root.position.x, -2.2, 6, dt);
           m.root.position.z = THREE.MathUtils.damp(m.root.position.z, -1.66, 6, dt);
@@ -1941,13 +1970,15 @@ export default function RoomViewport({
       const tailSpeed =
         st.actionState === 'happy_jump' || st.actionState === 'couch_jumping' || st.actionState === 'swinging'
           ? 6.5
+          : st.actionState === 'praying'
+          ? 1.1
           : 2.8;
       m.tailSegments.forEach((seg, idx) => {
-        seg.rotation.z = Math.sin(elapsed * tailSpeed - idx * 0.6) * 0.2;
+        seg.rotation.z = Math.sin(elapsed * tailSpeed - idx * 0.6) * (st.actionState === 'praying' ? 0.08 : 0.2);
       });
 
       blinkTimer -= dt;
-      if (st.actionState === 'sleeping') {
+      if (st.actionState === 'sleeping' || st.actionState === 'praying') {
         m.eyelids.forEach((e) => (e.scale.y = 1));
       } else if (isYawn || isBadFood) {
         m.eyelids.forEach((e) => (e.scale.y = 0.58));

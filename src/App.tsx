@@ -3,6 +3,7 @@ import {
   ArrowDown,
   Bath,
   BedDouble,
+  BookMarked,
   BookOpen,
   Box,
   ChefHat,
@@ -28,6 +29,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import BibleModal from './components/BibleModal';
 import DiaryModal, { DEFAULT_DIARY_ENTRY } from './components/DiaryModal';
 import FireworksOverlay from './components/FireworksOverlay';
 import { BookId, BookReaderModal, FridgeModal } from './components/HouseModals';
@@ -109,6 +111,7 @@ export default function App() {
   const [diaryOpen, setDiaryOpen] = useState(false);
   const [laptopOpen, setLaptopOpen] = useState(false);
   const [fridgeOpen, setFridgeOpen] = useState(false);
+  const [bibleOpen, setBibleOpen] = useState(false);
   const [activeBook, setActiveBook] = useState<BookId | null>(null);
   const [koalaStoryOpen, setKoalaStoryOpen] = useState(false);
   const [posterOpen, setPosterOpen] = useState<'poster_koala' | 'poster_tree' | null>(null);
@@ -317,6 +320,13 @@ export default function App() {
           });
           setActionState('idle');
           break;
+        case 'prayer_spot':
+          setLightsOff(false);
+          setPillowCaveOpen(false);
+          setActionState('praying');
+          soundEngine.playSparkle();
+          showToast('Monita kniet sich still vor ihr Bett und betet.', 3800);
+          break;
         case 'climb_bedroom':
         case 'climb_hallway':
         case 'climb_livingroom':
@@ -486,6 +496,11 @@ export default function App() {
           setActiveBook(id);
           soundEngine.playSparkle();
           break;
+        case 'bible':
+          setActionState('reading_book');
+          setBibleOpen(true);
+          soundEngine.playSparkle();
+          break;
         case 'garden_door':
           setActionState('idle');
           soundEngine.playMonkeySound('lala');
@@ -604,7 +619,8 @@ export default function App() {
   // Autonomous feelings & behaviors loop
   useEffect(() => {
     const interval = window.setInterval(() => {
-      const anyModalOpen = diaryOpen || laptopOpen || fridgeOpen || !!activeBook || !!posterOpen || koalaStoryOpen;
+      const anyModalOpen =
+        diaryOpen || laptopOpen || fridgeOpen || bibleOpen || !!activeBook || !!posterOpen || koalaStoryOpen;
       if (anyModalOpen || inBox) return;
 
       const idleMs = Date.now() - lastInteractionRef.current;
@@ -667,6 +683,7 @@ export default function App() {
   }, [
     actionState,
     activeBook,
+    bibleOpen,
     diaryOpen,
     fridgeOpen,
     inBox,
@@ -831,7 +848,7 @@ export default function App() {
       </header>
 
       {/* Subtle Hover Tooltip */}
-      {hoveredId && !diaryOpen && !laptopOpen && !fridgeOpen && !activeBook && !posterOpen && (
+      {hoveredId && !diaryOpen && !laptopOpen && !fridgeOpen && !bibleOpen && !activeBook && !posterOpen && (
         <div className="pointer-events-none fixed top-24 sm:top-4 left-1/2 z-10 -translate-x-1/2 rounded-xl border border-amber-300 bg-[#fdf6ea]/95 px-4 py-2 text-center shadow-lg">
           <p className="text-xs font-bold text-rose-950">{INTERACTION_META[hoveredId].label}</p>
           <p className="text-[11px] text-stone-600">{INTERACTION_META[hoveredId].hint}</p>
@@ -863,7 +880,7 @@ export default function App() {
       )}
 
       {/* Room Status Banner */}
-      {statusBanner && !diaryOpen && !laptopOpen && !fridgeOpen && !activeBook && (
+      {statusBanner && !diaryOpen && !laptopOpen && !fridgeOpen && !bibleOpen && !activeBook && (
         <RoomStatusBanner
           mode={statusBanner}
           onAction={() => {
@@ -969,6 +986,28 @@ export default function App() {
               >
                 <BookOpen className="h-3.5 w-3.5" />
                 Tagebuch
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (cameraPreset !== 'livingroom' && cameraPreset !== 'house') selectCamera('livingroom');
+                  sendMonitaTo('bible');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-400 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 whitespace-nowrap cursor-pointer"
+              >
+                <BookMarked className="h-3.5 w-3.5" />
+                Bibel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (cameraPreset !== 'bedroom' && cameraPreset !== 'house') selectCamera('bedroom');
+                  sendMonitaTo('prayer_spot');
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-[#fff9f0] px-2.5 py-1.5 text-xs font-semibold text-rose-950 hover:bg-amber-100 whitespace-nowrap cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Beten
               </button>
               <button
                 type="button"
@@ -1152,6 +1191,16 @@ export default function App() {
                 curr === 'happy_jump' || curr === 'eating_good' || curr === 'eating_bad' ? 'idle' : curr,
               );
             }, 3800);
+          }}
+        />
+      )}
+
+      {/* Living Room Bible Modal (Einheitsübersetzung) */}
+      {bibleOpen && (
+        <BibleModal
+          onClose={() => {
+            setBibleOpen(false);
+            setActionState('idle');
           }}
         />
       )}

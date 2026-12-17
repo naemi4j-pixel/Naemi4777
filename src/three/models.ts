@@ -798,6 +798,33 @@ export function buildMonitasRoom(
   tagInteractive(bedGroup, 'bed');
   addHitbox('bed', [1.95, 0.72, 2.4], [-2.25, 0.36, -2.05]);
 
+  // Cozy Bedside Prayer Mat / Kneeling Spot right in front of Monita's bed
+  const prayerSpotGroup = new THREE.Group();
+  prayerSpotGroup.position.set(-2.25, 0, -0.42);
+  scene.add(prayerSpotGroup);
+  const prayerMatBase = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.38, 0.024, 0.72)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0xb784a7, roughness: 0.88 })),
+  );
+  prayerMatBase.position.y = 0.012;
+  prayerMatBase.receiveShadow = true;
+  const prayerMatInner = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.18, 0.028, 0.54)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0xf4e3cf, roughness: 0.9 })),
+  );
+  prayerMatInner.position.y = 0.014;
+  prayerMatInner.receiveShadow = true;
+  const prayerCushion = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(0.56, 0.055, 0.34)),
+    trackMat(new THREE.MeshStandardMaterial({ color: 0xe6a4b4, roughness: 0.85 })),
+  );
+  prayerCushion.position.set(0, 0.04, -0.06);
+  prayerCushion.castShadow = true;
+  prayerCushion.receiveShadow = true;
+  prayerSpotGroup.add(prayerMatBase, prayerMatInner, prayerCushion);
+  tagInteractive(prayerSpotGroup, 'prayer_spot');
+  addHitbox('prayer_spot', [1.62, 0.28, 0.92], [-2.25, 0.14, -0.42]);
+
   // 5 Interactive Pillows (vibrant distinct colors, animate between headboard -> glowing cave!)
   const pillowColors = [0xf4729e, 0xfbbf24, 0x6ee7b7, 0xc084fc, 0xfb923c];
   const pillowSpecs: { normal: PillowPose; cave: PillowPose }[] = [
