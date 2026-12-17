@@ -6,22 +6,14 @@ import {
   CheckCircle2,
   ChefHat,
   Globe,
-  Home,
   Laptop,
-  Loader2,
   Lock,
   MessageCircle,
-  Music,
   PartyPopper,
-  Pause,
-  Play,
   RotateCcw,
-  SkipBack,
-  SkipForward,
   Sparkles,
   Unlock,
   Volume2,
-  VolumeX,
   X,
   XCircle,
 } from 'lucide-react';
@@ -120,25 +112,6 @@ interface FlyingBanana {
   rot: number;
 }
 
-interface PlaylistTrack {
-  id: 'aufstehen-koala' | 'schlaf-gut-koala' | 'jeden-tag';
-  title: string;
-  durationHint: string;
-}
-
-const MONITA_PLAYLIST: PlaylistTrack[] = [
-  { id: 'aufstehen-koala', title: 'Aufstehen, Koala!', durationHint: '3:10' },
-  { id: 'schlaf-gut-koala', title: 'Schlaf gut, lieber Koala', durationHint: '4:13' },
-  { id: 'jeden-tag', title: 'Jeden Tag', durationHint: '6:15' },
-];
-
-function formatAudioTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.floor(seconds % 60);
-  return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
 export default function LaptopModal({
   initialApp = 'homework',
   onClose,
@@ -183,93 +156,6 @@ export default function LaptopModal({
   const [lockCode, setLockCode] = useState('');
   const [lockUnlocked, setLockUnlocked] = useState(false);
   const [lockError, setLockError] = useState(false);
-
-  // --- Monita Website Browser State ---
-  const [websiteReloadKey, setWebsiteReloadKey] = useState(0);
-  const [websiteLoaded, setWebsiteLoaded] = useState(false);
-
-  // --- Monita Playlist Audio Player State ---
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [currentTrackId, setCurrentTrackId] = useState<PlaylistTrack['id'] | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [audioLoading, setAudioLoading] = useState(false);
-  const [audioError, setAudioError] = useState<string | null>(null);
-  const [audioTime, setAudioTime] = useState(0);
-  const [audioDuration, setAudioDuration] = useState(0);
-  const [audioVolume, setAudioVolume] = useState(0.85);
-  const [audioMuted, setAudioMuted] = useState(false);
-
-  const currentTrack = MONITA_PLAYLIST.find((t) => t.id === currentTrackId) ?? null;
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.volume = audioMuted ? 0 : audioVolume;
-  }, [audioMuted, audioVolume]);
-
-  useEffect(() => {
-    return () => {
-      const audio = audioRef.current;
-      if (audio) {
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
-      }
-    };
-  }, []);
-
-  const playTrack = (trackId: PlaylistTrack['id']) => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    setAudioError(null);
-
-    if (currentTrackId === trackId) {
-      if (audio.paused) {
-        setAudioLoading(true);
-        audio
-          .play()
-          .then(() => {
-            setIsPlaying(true);
-            setAudioLoading(false);
-          })
-          .catch(() => {
-            setIsPlaying(false);
-            setAudioLoading(false);
-            setAudioError('Das Lied konnte nicht abgespielt werden. Bitte tippe noch einmal drauf.');
-          });
-      } else {
-        audio.pause();
-        setIsPlaying(false);
-      }
-      return;
-    }
-
-    setCurrentTrackId(trackId);
-    setAudioTime(0);
-    setAudioDuration(0);
-    setAudioLoading(true);
-    audio.src = `/api/playlist/audio/${encodeURIComponent(trackId)}`;
-    audio.currentTime = 0;
-    audio
-      .play()
-      .then(() => {
-        setIsPlaying(true);
-        setAudioLoading(false);
-      })
-      .catch(() => {
-        setIsPlaying(false);
-        setAudioLoading(false);
-        setAudioError('Das Lied konnte gerade nicht geladen werden.');
-      });
-  };
-
-  const stepTrack = (delta: 1 | -1) => {
-    const currentIdx = currentTrackId
-      ? MONITA_PLAYLIST.findIndex((t) => t.id === currentTrackId)
-      : 0;
-    const nextIdx = (currentIdx + delta + MONITA_PLAYLIST.length) % MONITA_PLAYLIST.length;
-    playTrack(MONITA_PLAYLIST[nextIdx].id);
-  };
 
   // Distraction Course Spawner
   useEffect(() => {
@@ -456,8 +342,6 @@ export default function LaptopModal({
     { id: 'distraction', label: 'Ablenkungskurs', icon: <Sparkles className="h-4 w-4" /> },
     { id: 'monkey_lang', label: 'Affensprache', icon: <MessageCircle className="h-4 w-4" /> },
     { id: 'banana_count', label: 'Bananen-Zählen', icon: <Banana className="h-4 w-4" /> },
-    { id: 'website', label: 'Die Website der Monita', icon: <Globe className="h-4 w-4" /> },
-    { id: 'playlist', label: 'Die Playlist der Monita', icon: <Music className="h-4 w-4" /> },
     {
       id: 'lock',
       label: lockUnlocked ? 'Schloss offen' : 'Zahlenschloss',
@@ -491,20 +375,6 @@ export default function LaptopModal({
           </div>
 
           <div className="flex items-center gap-2">
-            {currentTrack && activeApp !== 'playlist' && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  playTrack(currentTrack.id);
-                }}
-                title={isPlaying ? 'Lied pausieren' : 'Lied weiter abspielen'}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-900 hover:bg-rose-100 whitespace-nowrap cursor-pointer"
-              >
-                {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                <span className="max-w-[140px] truncate">{currentTrack.title}</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={() => {
@@ -1109,280 +979,7 @@ export default function LaptopModal({
             </div>
           )}
 
-          {/* ==================== 5. DIE WEBSITE DER MONITA ==================== */}
-          {activeApp === 'website' && (
-            <div className="flex h-full min-h-[520px] flex-col overflow-hidden rounded-xl border border-pink-200 bg-white shadow-inner">
-              {/* Mini Laptop Browser Toolbar */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-pink-100 bg-rose-50/80 px-3 py-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setWebsiteLoaded(false);
-                    setWebsiteReloadKey((k) => k + 1);
-                  }}
-                  title="Startseite laden"
-                  className="flex h-7 w-7 items-center justify-center rounded-md border border-pink-200 bg-white text-rose-800 hover:bg-pink-50 cursor-pointer"
-                >
-                  <Home className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setWebsiteLoaded(false);
-                    setWebsiteReloadKey((k) => k + 1);
-                  }}
-                  title="Neu laden"
-                  className="flex h-7 w-7 items-center justify-center rounded-md border border-pink-200 bg-white text-rose-800 hover:bg-pink-50 cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </button>
-                <div className="flex flex-1 items-center gap-1.5 rounded-md border border-pink-200 bg-white px-3 py-1 text-xs text-stone-700 overflow-hidden">
-                  <Globe className="h-3.5 w-3.5 shrink-0 text-rose-500" />
-                  <span className="truncate font-mono-num text-[11px]">
-                    https://temp-ydtxcuaznwdjqewkbgag.webadorsite.com/
-                  </span>
-                </div>
-              </div>
-
-              {/* Embedded Live Website Frame (proxied via strict single-host allowlist) */}
-              <div className="relative flex-1 bg-[#fdf8f3]">
-                {!websiteLoaded && (
-                  <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#fdf8f3]/90 text-rose-900">
-                    <Globe className="h-7 w-7 text-rose-500" />
-                    <p className="text-xs font-semibold">Lade die Website der Monita...</p>
-                  </div>
-                )}
-                <iframe
-                  key={websiteReloadKey}
-                  title="Die Website der Monita"
-                  src="/api/monita-website?path=/"
-                  sandbox="allow-scripts allow-forms"
-                  onLoad={() => setWebsiteLoaded(true)}
-                  className="h-full w-full border-0 bg-white"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* ==================== 6. DIE PLAYLIST DER MONITA ==================== */}
-          {activeApp === 'playlist' && (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-pink-100 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-amber-400 text-white shadow-sm">
-                    <Music className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <h3 className="font-display text-2xl font-bold text-stone-900">
-                      Die Playlist der Monita
-                    </h3>
-                    <p className="text-sm text-stone-600">
-                      Tippe ein Lied an — es spielt direkt hier am Laptop ab!
-                    </p>
-                  </div>
-                </div>
-                <span className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
-                  {MONITA_PLAYLIST.length} Lieblingslieder
-                </span>
-              </div>
-
-              {/* Song Selection Cards */}
-              <div className="space-y-2.5">
-                {MONITA_PLAYLIST.map((track, idx) => {
-                  const isSelected = currentTrackId === track.id;
-                  const isTrackPlaying = isSelected && isPlaying;
-                  const isTrackLoading = isSelected && audioLoading;
-                  return (
-                    <button
-                      key={track.id}
-                      type="button"
-                      onClick={() => playTrack(track.id)}
-                      className={`group flex w-full items-center justify-between gap-4 rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
-                        isSelected
-                          ? 'border-rose-400 bg-gradient-to-r from-rose-50 via-pink-50 to-amber-50 shadow-md'
-                          : 'border-stone-200 bg-white hover:border-rose-300 hover:bg-rose-50/40'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-pink-200 bg-rose-100">
-                          <img
-                            src={`/api/playlist/cover/${track.id}`}
-                            alt={track.title}
-                            className="h-full w-full object-cover"
-                            loading="lazy"
-                          />
-                          <div
-                            className={`absolute inset-0 flex items-center justify-center transition-colors ${
-                              isSelected ? 'bg-rose-950/35' : 'bg-black/20 group-hover:bg-black/35'
-                            }`}
-                          >
-                            {isTrackLoading ? (
-                              <Loader2 className="h-5 w-5 animate-spin text-white" />
-                            ) : isTrackPlaying ? (
-                              <Pause className="h-5 w-5 fill-white text-white" />
-                            ) : (
-                              <Play className="h-5 w-5 fill-white text-white translate-x-0.5" />
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono-num text-xs font-bold text-rose-500">
-                              0{idx + 1}
-                            </span>
-                            <p className="truncate font-display text-lg font-bold text-stone-900">
-                              {track.title}
-                            </p>
-                          </div>
-                          <p className="text-xs text-stone-600 mt-0.5">
-                            {isTrackLoading
-                              ? 'Wird geladen...'
-                              : isTrackPlaying
-                              ? 'Spielt gerade ab'
-                              : isSelected
-                              ? 'Pausiert · Tippen zum Weiterspielen'
-                              : 'Tippen zum Abspielen'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-3 shrink-0">
-                        {isTrackPlaying && (
-                          <div className="flex items-end gap-0.5 h-4" aria-hidden="true">
-                            <span className="w-1 h-2 bg-rose-500 rounded-full animate-pulse" />
-                            <span className="w-1 h-4 bg-amber-500 rounded-full animate-pulse" />
-                            <span className="w-1 h-3 bg-pink-500 rounded-full animate-pulse" />
-                          </div>
-                        )}
-                        <span className="font-mono-num text-xs font-semibold text-stone-500">
-                          {isSelected && audioDuration > 0
-                            ? formatAudioTime(audioDuration)
-                            : track.durationHint}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {audioError && (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-950">
-                  {audioError}
-                </div>
-              )}
-
-              {/* Built-In Laptop Music Player Controls */}
-              <div className="rounded-2xl border border-pink-200 bg-gradient-to-r from-rose-50/90 via-[#fff9f2] to-amber-50/90 p-4 shadow-inner space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-600">
-                      {currentTrack ? (isPlaying ? 'Läuft gerade' : 'Ausgewählt') : 'Bereit zum Abspielen'}
-                    </p>
-                    <p className="truncate font-display text-base font-bold text-stone-900">
-                      {currentTrack ? currentTrack.title : 'Wähle oben eines der 3 Lieder aus'}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => stepTrack(-1)}
-                      aria-label="Vorheriges Lied"
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-pink-200 bg-white text-rose-800 hover:bg-rose-50 cursor-pointer"
-                    >
-                      <SkipBack className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => playTrack(currentTrack?.id ?? MONITA_PLAYLIST[0].id)}
-                      aria-label={isPlaying ? 'Pause' : 'Abspielen'}
-                      className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500 text-white shadow-sm hover:bg-rose-600 cursor-pointer"
-                    >
-                      {audioLoading ? (
-                        <Loader2 className="h-5 w-5 animate-spin" />
-                      ) : isPlaying ? (
-                        <Pause className="h-5 w-5 fill-white" />
-                      ) : (
-                        <Play className="h-5 w-5 fill-white translate-x-0.5" />
-                      )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => stepTrack(1)}
-                      aria-label="Nächstes Lied"
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-pink-200 bg-white text-rose-800 hover:bg-rose-50 cursor-pointer"
-                    >
-                      <SkipForward className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Progress / Seek Bar */}
-                <div className="flex items-center gap-3">
-                  <span className="font-mono-num text-[11px] font-semibold text-stone-600 w-9 text-right">
-                    {formatAudioTime(audioTime)}
-                  </span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={audioDuration || 100}
-                    step={0.5}
-                    value={Math.min(audioTime, audioDuration || 100)}
-                    disabled={!currentTrack || !audioDuration}
-                    onChange={(e) => {
-                      const nextTime = Number(e.target.value);
-                      setAudioTime(nextTime);
-                      if (audioRef.current) {
-                        audioRef.current.currentTime = nextTime;
-                      }
-                    }}
-                    aria-label="Wiedergabeposition"
-                    className="h-2 flex-1 accent-rose-500 cursor-pointer disabled:opacity-40"
-                  />
-                  <span className="font-mono-num text-[11px] font-semibold text-stone-600 w-9">
-                    {audioDuration > 0
-                      ? formatAudioTime(audioDuration)
-                      : currentTrack?.durationHint ?? '0:00'}
-                  </span>
-                </div>
-
-                {/* Volume Control */}
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setAudioMuted((m) => !m)}
-                    aria-label={audioMuted ? 'Ton einschalten' : 'Stummschalten'}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg text-rose-800 hover:bg-rose-100 cursor-pointer"
-                  >
-                    {audioMuted || audioVolume === 0 ? (
-                      <VolumeX className="h-4 w-4" />
-                    ) : (
-                      <Volume2 className="h-4 w-4" />
-                    )}
-                  </button>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={audioMuted ? 0 : audioVolume}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      setAudioVolume(v);
-                      if (v > 0 && audioMuted) setAudioMuted(false);
-                    }}
-                    aria-label="Lautstärke"
-                    className="h-1.5 w-24 accent-rose-500 cursor-pointer"
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ==================== 7. ZAHLENSCHLOSS ==================== */}
+          {/* ==================== 5. ZAHLENSCHLOSS ==================== */}
           {activeApp === 'lock' && (
             <div className="mx-auto max-w-md py-4 text-center space-y-5">
               {!lockUnlocked ? (
@@ -1455,36 +1052,6 @@ export default function LaptopModal({
             </div>
           )}
         </div>
-
-        {/* Hidden HTML5 Audio Element for Monita's Playlist */}
-        <audio
-          ref={audioRef}
-          preload="none"
-          onLoadedMetadata={(e) => {
-            const dur = e.currentTarget.duration;
-            if (Number.isFinite(dur) && dur > 0) setAudioDuration(dur);
-          }}
-          onTimeUpdate={(e) => {
-            setAudioTime(e.currentTarget.currentTime);
-          }}
-          onCanPlay={() => setAudioLoading(false)}
-          onWaiting={() => setAudioLoading(true)}
-          onPlay={() => {
-            setIsPlaying(true);
-            setAudioLoading(false);
-          }}
-          onPause={() => setIsPlaying(false)}
-          onEnded={() => {
-            setIsPlaying(false);
-            stepTrack(1);
-          }}
-          onError={() => {
-            setIsPlaying(false);
-            setAudioLoading(false);
-            setAudioError('Das Lied konnte gerade nicht abgespielt werden.');
-          }}
-          className="hidden"
-        />
       </div>
     </div>
   );

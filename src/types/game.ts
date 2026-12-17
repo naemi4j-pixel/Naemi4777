@@ -114,8 +114,6 @@ export type LaptopApp =
   | 'distraction'
   | 'monkey_lang'
   | 'banana_count'
-  | 'website'
-  | 'playlist'
   | 'lock';
 
 export type HomeworkCategory = 'cooking' | 'math' | 'humans';

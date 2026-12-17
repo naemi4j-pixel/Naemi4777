@@ -150,9 +150,9 @@ export function buildConnectedHouse(
   hallBathLintel.position.set(-6.05, 3.075, -1.68);
   scene.add(hallNorthW, hallNorthE, hallBathLintel);
 
-  // Low cutaway curb along hallway south edge so camera never gets blocked
-  const hallSouthCurb = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8.5, 0.24, 0.14)), trimMat);
-  hallSouthCurb.position.set(-8.25, 0.12, 2.05);
+  // Low cutaway curb along hallway south edge (stops flush at the living-room divider wall)
+  const hallSouthCurb = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.34, 0.24, 0.14)), trimMat);
+  hallSouthCurb.position.set(-7.67, 0.12, 2.05);
   scene.add(hallSouthCurb);
 
   // Hallway Monita Gallery Art (clickable)
@@ -720,9 +720,17 @@ export function buildConnectedHouse(
   livRightWall.position.set(-11.42, 1.9, 5.8);
   livRightWall.receiveShadow = true;
 
-  // Open Archway Overhead Beam between Kitchen & Living Room
-  const archBeam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(8.5, 0.45, 0.24)), trimMat);
-  archBeam.position.set(-15.75, 3.55, 2.2);
+  // Solid full-height divider wall closing the corner between Hallway (z <= 2.0) and Living Room (z >= 2.2)
+  const hallLivDividerWall = new THREE.Mesh(
+    trackGeo(new THREE.BoxGeometry(1.06, 3.8, 0.2)),
+    [hallWallMat, kitchenWallMat, hallWallMat, hallWallMat, livingWallMat, hallWallMat],
+  );
+  hallLivDividerWall.position.set(-11.87, 1.9, 2.1);
+  hallLivDividerWall.receiveShadow = true;
+
+  // Open Archway Overhead Beam between Kitchen & Living Room (x in [-20.0, -12.40])
+  const archBeam = new THREE.Mesh(trackGeo(new THREE.BoxGeometry(7.6, 0.45, 0.24)), trimMat);
+  archBeam.position.set(-16.2, 3.55, 2.2);
   scene.add(
     livLeftWall,
     livBackWallW,
@@ -734,6 +742,7 @@ export function buildConnectedHouse(
     openGardenDoor,
     gDoorKnob,
     livRightWall,
+    hallLivDividerWall,
     archBeam,
   );
 
